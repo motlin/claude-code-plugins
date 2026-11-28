@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Print a GitHub App installation token, using credentials stored in 1Password
+# Usage: github-app-token <1password-item>
+#
+# The 1Password item (title or id) holds the app's credentials in fields
+# labeled app_id and installation_id, and its private key in a file attachment
+# named private_key. The token expires after one hour.
+
+set -Eeuo pipefail
+
+if [ $# -ne 1 ]; then
+    echo "Usage: github-app-token <1password-item>" >&2
+    exit 2
+fi
+
+item_json="$(op item get "$1" --format json)"
+item_id="$(printf '%s' "$item_json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])')"
+vault_id="$(printf '%s' "$item_json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["vault"]["id"])')"
+
+app_id="$(op item get "$item_id" --vault "$vault_id" --fields label=app_id)"
+installation_id="$(op item get "$item_id" --vault "$vault_id" --fields label=installation_id)"
+
+base64url() {
+    openssl base64 -A | tr '+/' '-_' | tr -d '='
+}
+
+now="$(date +%s)"
+header="$(printf '{"alg":"RS256","typ":"JWT"}' | base64url)"
+# GitHub rejects a JWT that lives longer than 10 minutes; backdate iat for clock drift.
+payload="$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((now - 60)) $((now + 540)) "$app_id" | base64url)"
+signature="$(printf '%s.%s' "$header" "$payload" |
+    openssl dgst -sha256 -sign <(op read "op://$vault_id/$item_id/private_key") |
+    base64url)"
+
+curl --fail --silent --show-error --request POST \
+    --header "Accept: application/vnd.github+json" \
+    --header "Authorization: Bearer $header.$payload.$signature" \
+    "https://api.github.com/app/installations/$installation_id/access_tokens" |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])'
