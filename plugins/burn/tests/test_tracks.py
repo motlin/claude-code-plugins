@@ -5,7 +5,8 @@ import unittest
 TRACKS = Path(__file__).resolve().parents[1] / 'skills/burn/references/tracks'
 KEYS = {'name', 'applies', 'shard', 'invokes', 'evidence'}
 APPLIES = {'any', 'has-tests', 'has-coverage-tool', 'has-mutation-tool', 'has-prompts',
-           'has-memories', 'has-docs', 'has-dependencies', 'has-type-checker', 'has-template'}
+           'has-memories', 'has-docs', 'has-dependencies', 'has-type-checker', 'has-template',
+           'has-paid-services'}
 SHARDS = {'directory', 'file-set', 'whole-repo', 'skill'}
 
 
@@ -25,7 +26,7 @@ class TrackFilesTest(unittest.TestCase):
                               'dead-code', 'docs-drift', 'duplication', 'prompt-audit',
                               'plugin-quality', 'build-warnings', 'memory', 'diataxis',
                               'retry-removal', 'dependency-bumps', 'type-strictness', 'skill-review', 'template-sync',
-                              'object-oriented'},
+                              'object-oriented', 'cloud-cost'},
                              {path.stem for path in TRACKS.glob('*.md')})
 
     def test_each_track_declares_every_key_with_an_allowed_value(self):
@@ -47,6 +48,13 @@ class TrackFilesTest(unittest.TestCase):
             with self.subTest(skill=skill):
                 self.assertIn(skill, keys['invokes'])
                 self.assertIn(skill, body)
+
+    def test_cloud_cost_applies_to_paid_hosting_and_names_each_provider(self):
+        keys, body = parse(TRACKS / 'cloud-cost.md')
+        self.assertEqual(keys['applies'], 'has-paid-services')
+        for provider in ('Cloudflare', 'Render', 'Firebase Realtime Database'):
+            with self.subTest(provider=provider):
+                self.assertIn(provider, body)
 
 
 if __name__ == '__main__':
