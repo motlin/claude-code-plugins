@@ -1,6 +1,6 @@
 ---
 name: test-data
-description: Keep literal values in tests self-evidently fake. Use when writing, reviewing, or modifying test code that contains literal values like timestamps, names, IDs, paths, or URLs.
+description: Keep test data self-evidently fake, named for its role, and limited to what the test case needs. Use when writing, reviewing, or modifying test code or test input files that contain literal values like timestamps, names, IDs, keys, paths, or URLs.
 ---
 
 # Test Data Guidelines
@@ -60,4 +60,42 @@ path: "/Users/jsmith/.config/app/settings.json"
 # Good
 path: "/tmp/test/settings.json"
 url: "https://example.com/api/v1/resource"
+```
+
+## Values that name their role
+
+When a value exists to be missing, duplicated, invalid, or stale, say so in the value. The expected output should explain itself without the reader opening the test input.
+
+```text
+# Bad: reads like one more ordinary row, so the error "no child with key [target 2]" needs the input to interpret
+key: "target 2"
+
+# Good
+key: "missing target"
+```
+
+## Only what the test case needs
+
+Leave out every property the test case does not depend on. An extra property can add an unrelated warning or field to the expected output, and the reader then has to work out whether it matters.
+
+```text
+# Bad: `value` plays no part in the test case and adds an "unexpected value" warning to the expected output
+{ key: "target 1", value: "value 1" }
+
+# Good
+{ key: "target 1" }
+```
+
+When an expected output contains a line unrelated to what the test case is named for, remove the test input that causes it. Check every test case with the same shape, not only the one where it was noticed.
+
+## Types that match the test case
+
+Do not reuse an existing class, table, or record type whose name describes something the test case does not depend on. Add a small dedicated type named for the scenario.
+
+```text
+# Bad: the test case is about a composite key, and nothing in it is versioned or owned
+reference: VersionedOwnedItem
+
+# Good
+reference: CompositeKeyTarget
 ```
