@@ -26,7 +26,7 @@ class TrackFilesTest(unittest.TestCase):
                               'dead-code', 'docs-drift', 'duplication', 'prompt-audit',
                               'plugin-quality', 'build-warnings', 'memory', 'diataxis',
                               'retry-removal', 'dependency-bumps', 'type-strictness', 'skill-review', 'template-sync',
-                              'object-oriented', 'cloud-cost'},
+                              'object-oriented', 'cloud-cost', 'todos'},
                              {path.stem for path in TRACKS.glob('*.md')})
 
     def test_each_track_declares_every_key_with_an_allowed_value(self):
@@ -55,6 +55,14 @@ class TrackFilesTest(unittest.TestCase):
         for provider in ('Cloudflare', 'Render', 'Firebase Realtime Database'):
             with self.subTest(provider=provider):
                 self.assertIn(provider, body)
+
+    def test_todos_does_small_todos_and_marks_finished_tasks_done_only_once_kept(self):
+        keys, body = parse(TRACKS / 'todos.md')
+        self.assertEqual(keys['applies'], 'any')
+        for phrase in ('TODO', '.llm/todo.md', 'afterKept', 'task_mark.py'):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, body)
+        self.assertNotIn('task_add.py', body)
 
 
 if __name__ == '__main__':
