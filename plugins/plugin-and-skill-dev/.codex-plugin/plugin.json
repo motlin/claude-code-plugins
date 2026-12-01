@@ -1,6 +1,6 @@
 {
 	"name": "plugin-and-skill-dev",
-	"version": "1.44.1",
+	"version": "1.44.2",
 	"description": "Development guidelines for writing stable, maintainable skills, agents, and commands",
 	"author":
 	{
