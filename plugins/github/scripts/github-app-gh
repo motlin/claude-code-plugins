@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run gh as a GitHub App, using credentials stored in 1Password
+# Usage: github-app-gh <1password-item> <gh-args>...
+#
+# Mints an installation token with github-app-token and passes it to gh only
+# through GH_TOKEN. Exits without running gh when the token cannot be minted,
+# because gh with an empty GH_TOKEN falls back to the user's own login and the
+# comment would be posted as them.
+
+set -Eeuo pipefail
+
+if [ $# -lt 2 ]; then
+    echo "Usage: github-app-gh <1password-item> <gh-args>..." >&2
+    exit 2
+fi
+
+item="$1"
+shift
+
+token="$("$(dirname "$0")/github-app-token" "$item")"
+if [ -z "$token" ]; then
+    echo "github-app-gh: github-app-token printed no token for '$item'; not running gh" >&2
+    exit 1
+fi
+
+GH_TOKEN="$token" exec gh "$@"
