@@ -58,15 +58,15 @@ The bot is a GitHub App whose credentials live in a 1Password item, usually titl
 op item list | grep -i 'GitHub App'
 ```
 
-Mint a token with the plugin script, and pass it only through `GH_TOKEN`. Never print it, write it to a file, or put it in a command's output:
+Post as the bot only through the plugin's `github-app-gh` script. It mints a token and passes it to `gh` through `GH_TOKEN`, and it stops before running `gh` when minting fails, for example when 1Password times out waiting for authorization. Never set `GH_TOKEN="$(github-app-token ...)"` inline: when minting fails, that leaves `GH_TOKEN` empty, `gh` falls back to the user's own login, and the reply is posted as them:
 
 ```bash
-GH_TOKEN="$(<plugin-root>/scripts/github-app-token '<1password-item>')" \
-    gh api -X POST repos/<owner>/<repo>/pulls/<number>/comments/<comment-id>/replies \
-    -f body='<reply>' --jq .html_url
+<plugin-root>/scripts/github-app-gh '<1password-item>' \
+    api -X POST repos/<owner>/<repo>/pulls/<number>/comments/<comment-id>/replies \
+    -f body='<reply>' --jq '"\(.user.login) \(.html_url)"'
 ```
 
-The token lasts one hour, so mint a fresh one for each batch of replies.
+Check that the printed login ends in `[bot]`. If it doesn't, delete the reply with the user's permission and post it again once minting works. Never print the token, write it to a file, or put it in a command's output.
 
 Reply in the thread of the comment being answered, never as a new top-level comment. Name the commit that holds the change, using the short sha after the push.
 
