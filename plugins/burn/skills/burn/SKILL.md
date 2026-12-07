@@ -124,6 +124,12 @@ To resume a stopped run, re-invoke Workflow with the persisted script path and `
 
 When it returns, add the run's total token spend from the Workflow result to `runs.json` as `totalTokens`, so the next preflight can project its cost. Then show the user the ranked branches, each idea branch with its keep or drop recommendation, and the Workflow result's `report` path. When `report` is null the report agent did not write `REPORT.md`; say so. Never push or open a PR.
 
+## After the run: turning branches into pull requests
+
+The run itself never pushes. When the user later asks for pull requests from burn branches, open one pull request per commit that stands alone on upstream, and stack a commit on the pull request it depends on only when it cannot replay without it. Before opening any of them, drop each refactoring commit that grows the production code, as the size rule in the track prompt describes.
+
+Then watch every opened pull request's checks until they finish, without waiting for the user to report a red one. When a check fails, read its log, fix the cause in the commit it belongs to, and push again; when the repository's CI pushes an automatic fix branch, fold that fix into the commit and check that it compiles before pushing. Keep watching until every pull request is green, merged or closed, and report each change of state as it happens.
+
 ## Run it in Codex
 
 Codex has no Workflow tool, so you are the orchestrator and do by hand what the script does, serially, at the `small` tier whatever `size` says: 3 track runs, `medium` effort, and 1 verifier vote. The code-review track never applies in Codex. The script stays the single source of truth for the briefs: read `<plugin-root>/scripts/burn-workflow.js` and reuse its track, verify, gate, cleanup and rank-and-report prompts verbatim, filling each `${...}` from the same args you would have passed.

@@ -284,6 +284,8 @@ ${run.instructions}
 
 Evidence rule: ${run.evidence} A change without evidence is not committed.
 
+Size rule: a refactoring that keeps behavior the same, such as extracting a helper, removing duplication or giving a fact one home, must leave the production code shorter. Before committing one, count it with \`git diff --shortstat\` limited to production sources, leaving out tests. When it adds more production lines than it removes, discard it instead of committing it, however tidy it looks; the user closes those pull requests. Put the counts in the evidence.
+
 ${dismissed.length ? `The user dismissed these findings; never raise them again:\n${dismissed.map((f) => `- ${f.path} ${f.symbol}`).join("\n")}\n\n` : ""}If nothing is worth committing, commit nothing and return committed: false.
 
 Sort every problem you find, including the ones the instructions above say to return:
@@ -317,7 +319,7 @@ ${result.evidence.map((e) => `- ${e}`).join("\n")}
 
 Summary from the track: ${result.summary}
 
-Try to show the change is wrong, unnecessary, or changes behavior where it should not. Check that the evidence is real by rerunning what it cites where you can. Do not edit anything. Return refuted: true when you are not convinced the change is correct and worth a reviewer's time.`;
+Try to show the change is wrong, unnecessary, or changes behavior where it should not. Check that the evidence is real by rerunning what it cites where you can. Count the production lines each refactoring commit adds and removes, leaving out tests: a refactoring that keeps behavior the same and grows the production code is not worth a reviewer's time. Do not edit anything. Return refuted: true when you are not convinced the change is correct and worth a reviewer's time.`;
 }
 
 function ideaVerifyPrompt(where, result, vote)
