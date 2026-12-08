@@ -29,7 +29,7 @@ The leader (this agent) coordinates and never implements. It uses only Bash and 
 - Survey blocked work with `task_unblock.py --dry-run`.
 - Record a failed attempt with `task_mark.py --marker='!' --reason='<what failed>'`, adding `--title '<task title>'` when the failed task is not the first incomplete one.
 - Inspect Git status and commit boundaries.
-- Run the test gate against `HEAD`.
+- Run the test gate against `HEAD`, or read `gh pr checks` in remote-only CI mode.
 - Archive the task list with `task_archive.py`.
 
 `task_get.py` is the leader's only view of the queue. The leader never reads `.llm/todo.md`, task-referenced files, or source files. Each worker discovers its own implementation context.
@@ -87,6 +87,8 @@ git test run HEAD --retest --verbose --verbose
 ```
 
 Also check `git test results HEAD` when available. Continue only when the command succeeds and the recorded result is good. If the result is bad or unknown, report "Stopping due to failures" and stop; never stack a task on an unverified commit.
+
+In remote-only CI mode (`git config --type=bool --get ci.remoteOnly` prints `true`), skip `git test run` and gate on CI instead, as the `build:ci-remote-only` skill describes. The worker already watched CI, so read the result without waiting: `gh pr checks <number>` for the branch's pull request. Continue only when every check passed on a head that equals `HEAD`.
 
 Repeat extraction, delegation, result handling, and the gate until no incomplete tasks remain or the user's instructions are met.
 

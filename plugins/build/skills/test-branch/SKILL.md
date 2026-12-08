@@ -9,6 +9,10 @@ Run the test-fix loop for the current branch against upstream until every commit
 
 Resolve `<plugin-root>` first: in Claude Code use `${CLAUDE_PLUGIN_ROOT}`; in Codex use the plugin root that contains this `skills/test-branch/SKILL.md` file.
 
+## Remote-only CI mode
+
+Check `git config --type=bool --get ci.remoteOnly` first. If it prints `true`, don't run git-test. Follow the `build:ci-remote-only` skill for the branch's pull request instead: CI tests the commits there, and red checks are fixed with fixups that fold into the breaking commit.
+
 ## Setup
 
 ```bash

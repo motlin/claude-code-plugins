@@ -11,6 +11,10 @@ Run precommit and fix failures. Leave the fixes uncommitted.
 
 If the user provides error context (a build log path, a pasted error, or a description), don't run precommit at all. For a log file, read the last 200 lines with ANSI codes stripped. Fix the errors and stop; the caller handles verification.
 
+## Remote-only CI mode
+
+Otherwise check `git config --type=bool --get ci.remoteOnly`. If it prints `true`, don't run precommit. Read the failed checks of the current branch's pull request as the `build:ci-remote-only` skill describes, fix the errors from those logs, and stop; the caller handles pushing.
+
 ## Run precommit
 
 Otherwise run, with a timeout of at least 10 minutes:

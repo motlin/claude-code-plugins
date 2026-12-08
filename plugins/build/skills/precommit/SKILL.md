@@ -5,6 +5,10 @@ description: Running precommit checks and build validation. ALWAYS use after ANY
 
 # Precommit and Build Validation
 
+## Remote-only CI mode
+
+Check `git config --type=bool --get ci.remoteOnly` first. If it prints `true`, follow the `build:ci-remote-only` skill instead of the rest of this skill, including the battery check, and use its report lines.
+
 ## Battery check
 
 Skip the build on battery power. Resolve `<plugin-root>` first: in Claude Code use `${CLAUDE_PLUGIN_ROOT}`; in Codex use the plugin root that contains this `skills/precommit/SKILL.md` file.

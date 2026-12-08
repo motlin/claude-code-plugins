@@ -7,7 +7,9 @@ description: Run git-test on every local branch that contains upstream, fix fail
 
 Resolve `<plugin-root>` first: in Claude Code use `${CLAUDE_PLUGIN_ROOT}`; in Codex use the plugin root that contains this `skills/test-all/SKILL.md` file.
 
-Run with a timeout of at least 30 minutes:
+Check `git config --type=bool --get ci.remoteOnly` first. If it prints `true`, don't run git-test. For each local branch with an open pull request, read `gh pr checks <number>`, and fix each red one in a subagent that follows the `build:ci-remote-only` skill for that branch. Report branches without a pull request instead of testing them.
+
+Otherwise run with a timeout of at least 30 minutes:
 
 ```bash
 <plugin-root>/scripts/test-all

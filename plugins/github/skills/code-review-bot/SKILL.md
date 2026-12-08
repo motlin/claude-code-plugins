@@ -45,7 +45,7 @@ Handle only comments from the user. Comments from other bots, such as coverage o
 
 Decide whether each comment asks for a change or asks a question.
 
-- A change request: make the change with red/green TDD where it touches behavior. Commit it as a fixup of the commit it changes, run the `build:precommit` skill, fold the fixups in with the `git:git-rebase` skill, and push with `git push --force-with-lease`. Run every check that failed in CI before pushing again.
+- A change request: make the change with red/green TDD where it touches behavior. Commit it as a fixup of the commit it changes, run the `build:precommit` skill, fold the fixups in with the `git:git-rebase` skill, and push with `git push --force-with-lease`. Run every check that failed in CI before pushing again. In remote-only CI mode, `build:precommit` defers to the `build:ci-remote-only` skill, so push and watch CI instead of running checks locally.
 - A question: answer it in the thread, and don't change code. When the answer suggests a change, describe the options in the reply and ask which the user wants.
 
 Investigate before replying. For example, when the user asks why the code doesn't reuse an existing utility, find that utility and check whether it fits before answering.
