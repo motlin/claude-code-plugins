@@ -13,7 +13,7 @@ If the user provides error context (a build log path, a pasted error, or a descr
 
 ## Remote-only CI mode
 
-Otherwise check `git config --type=bool --get ci.remoteOnly`. If it prints `true`, don't run precommit. Read the failed checks of the current branch's pull request as the `build:ci-remote-only` skill describes, fix the errors from those logs, and stop; the caller handles pushing.
+Otherwise check for remote-only CI mode (`"ciRemoteOnly": true` in `.llm/settings.json`; the `build:ci-remote-only` skill shows the check). When it is on, prefer the CI logs over a local precommit run: read the failed checks of the current branch's pull request as the `build:ci-remote-only` skill describes, fix the errors from those logs, and stop; the caller handles pushing. A narrow local run of one failing test is fine when it is quicker.
 
 ## Run precommit
 

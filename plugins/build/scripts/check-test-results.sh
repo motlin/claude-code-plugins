@@ -7,8 +7,9 @@ if ! git rev-parse --is-inside-work-tree &>/dev/null; then
     exit 0
 fi
 
-# Remote-only CI mode never runs git test locally, so a missing result is expected.
-if [[ "$(git config --type=bool --get ci.remoteOnly || true)" == true ]]; then
+# Remote-only CI mode prefers CI over git test, so a missing result is expected.
+settings="$(git rev-parse --show-toplevel)/.llm/settings.json"
+if [[ "$(jq --exit-status .ciRemoteOnly "$settings" 2>/dev/null || true)" == true ]]; then
     exit 0
 fi
 

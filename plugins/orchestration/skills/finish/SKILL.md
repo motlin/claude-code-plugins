@@ -16,6 +16,6 @@ Use the caller's prompt as the commit intent. Run every applicable step, in orde
 - If cleanup changed anything, create a fixup commit for `HEAD`.
 - Run the `build:precommit` skill again.
 
-In remote-only CI mode (`git config --type=bool --get ci.remoteOnly` prints `true`), `build:precommit` follows the `build:ci-remote-only` skill, which pushes and watches CI instead of building locally. Skip the first `build:precommit` run so CI runs once, after the rebase and any cleanup fixup.
+In remote-only CI mode (`"ciRemoteOnly": true` in `.llm/settings.json`; the `build:ci-remote-only` skill shows the check), `build:precommit` follows the `build:ci-remote-only` skill, which pushes and watches CI rather than building locally. Skip the first `build:precommit` run so CI runs once, after the rebase and any cleanup fixup.
 
 If the work added many tests or the suite got slower, a `code:test-speed` pass is an option. Judge whether it is warranted and mention it to the user when it is.

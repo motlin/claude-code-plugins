@@ -88,7 +88,7 @@ git test run HEAD --retest --verbose --verbose
 
 Also check `git test results HEAD` when available. Continue only when the command succeeds and the recorded result is good. If the result is bad or unknown, report "Stopping due to failures" and stop; never stack a task on an unverified commit.
 
-In remote-only CI mode (`git config --type=bool --get ci.remoteOnly` prints `true`), skip `git test run` and gate on CI instead, as the `build:ci-remote-only` skill describes. The worker already watched CI, so read the result without waiting: `gh pr checks <number>` for the branch's pull request. Continue only when every check passed on a head that equals `HEAD`.
+In remote-only CI mode (`"ciRemoteOnly": true` in `.llm/settings.json`; the `build:ci-remote-only` skill shows the check), skip `git test run` and gate on CI instead, as the `build:ci-remote-only` skill describes. The worker already watched CI, so read the result without waiting: `gh pr checks <number>` for the branch's pull request. Continue only when every check passed on a head that equals `HEAD`.
 
 Repeat extraction, delegation, result handling, and the gate until no incomplete tasks remain or the user's instructions are met.
 

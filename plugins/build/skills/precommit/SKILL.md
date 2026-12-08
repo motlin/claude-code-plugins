@@ -7,7 +7,7 @@ description: Running precommit checks and build validation. ALWAYS use after ANY
 
 ## Remote-only CI mode
 
-Check `git config --type=bool --get ci.remoteOnly` first. If it prints `true`, follow the `build:ci-remote-only` skill instead of the rest of this skill, including the battery check, and use its report lines.
+Check for remote-only CI mode (`"ciRemoteOnly": true` in `.llm/settings.json`; the `build:ci-remote-only` skill shows the check) first. When it is on, prefer pushing and watching CI as the `build:ci-remote-only` skill describes over the rest of this skill, including the battery check, and use its report lines.
 
 ## Battery check
 

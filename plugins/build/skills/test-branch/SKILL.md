@@ -11,7 +11,7 @@ Resolve `<plugin-root>` first: in Claude Code use `${CLAUDE_PLUGIN_ROOT}`; in Co
 
 ## Remote-only CI mode
 
-Check `git config --type=bool --get ci.remoteOnly` first. If it prints `true`, don't run git-test. Follow the `build:ci-remote-only` skill for the branch's pull request instead: CI tests the commits there, and red checks are fixed with fixups that fold into the breaking commit.
+Check for remote-only CI mode (`"ciRemoteOnly": true` in `.llm/settings.json`; the `build:ci-remote-only` skill shows the check) first. When it is on, skip git-test over the branch, especially right after a rebase that rewrote many commits. Push the branch and let CI check its pull request, as the `build:ci-remote-only` skill describes; red checks are fixed with fixups that fold into the breaking commit.
 
 ## Setup
 

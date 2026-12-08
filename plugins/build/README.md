@@ -3,7 +3,7 @@
 Git-test driven precommit, branch testing, and dev server tools.
 
 - `/build:precommit`: run `git test run HEAD` after code changes, skipped on battery
-- `/build:ci-remote-only`: push and watch GitHub Actions instead of building locally, for repositories that set `git config ci.remoteOnly true`; the other build skills, `orchestration:finish`, and the markdown-tasks workers defer to it
+- `/build:ci-remote-only`: push and watch GitHub Actions instead of building locally, for repositories whose `.llm/settings.json` sets `"ciRemoteOnly": true` (per worktree); the other build skills, `orchestration:finish`, and the markdown-tasks workers defer to it
 - `/build:fix`: run precommit and fix failures without committing
 - `/build:test-branch`: test every commit on the branch and fix failures in a loop
 - `/build:test-all`: the same loop across every local branch

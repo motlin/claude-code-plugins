@@ -1,34 +1,41 @@
 ---
 name: ci-remote-only
-description: Push and watch GitHub Actions instead of building locally, for repositories that opt in with `git config ci.remoteOnly true`. Use when another skill finds remote-only CI mode on, or when the user asks to push and watch CI instead of running local builds.
+description: Prefer pushing and watching GitHub Actions over local builds, for repositories that opt in with `ciRemoteOnly` set to true in `.llm/settings.json`. Use when another skill finds remote-only CI mode on, after rebasing or reordering a stack in such a repository, or when the user asks to push and watch CI instead of building locally.
 ---
 
 # CI Remote-Only Mode
 
-Some repositories run CI on every pull request and take tens of minutes to build locally. They opt in to remote-only CI mode with a repo-local switch, and skills that would build or test locally push and watch CI instead.
+Some repositories run CI on every pull request and take tens of minutes to build locally. They opt in to remote-only CI mode, and skills that would build or test locally prefer to push and watch CI instead.
 
-## Check the switch
-
-```bash
-git config --type=bool --get ci.remoteOnly
-```
-
-The mode is on only when this prints `true`. No output (exit status 1) or `false` means off, and the calling skill keeps its local build steps.
-
-The switch lives in the repository's shared config, so every worktree of the repository sees it. Turn it on or off with:
+## Check the setting
 
 ```bash
-git config ci.remoteOnly true
-git config --unset ci.remoteOnly
+jq --exit-status .ciRemoteOnly "$(git rev-parse --show-toplevel)/.llm/settings.json"
 ```
 
-Only the user turns the switch on or off.
+The mode is on only when this prints `true`. A missing file, a missing key, or any other value means off, and the calling skill keeps its local build steps.
 
-## Skip local builds
+The user turns the mode on by putting this in `.llm/settings.json` at the repository root:
 
-While the mode is on, don't run the build or tests locally as a gate before committing, pushing, or moving on: no `git test run`, `just precommit`, `mvn`, `npm test`, or similar, not even for one module. Run a local build only when the user asks for that specific run.
+```json
+{ "ciRemoteOnly": true }
+```
 
-Git hooks still run on every commit. Never bypass them with `--no-verify`.
+`.llm/` is untracked and belongs to one worktree. Each worktree needs its own `.llm/settings.json`, or a `.llm` symlink to a shared directory.
+
+## Don't test a rebased stack locally
+
+This is where local builds waste the most time. After a rebase, reorder, or fixup that rewrites many stacked commits, don't run `git test run` over the stack, and don't run the `build:test-branch` or `build:test-all` skills on it. Twenty-five commits at tens of minutes each is hours of local building for checks CI runs anyway.
+
+Instead, push each rewritten branch with a lease, bottom to top, and let CI check each pull request. Fix whatever goes red as described below. Resolve conflicts in recorded expected files during the rebase by taking the base branch's side; CI shows any that need updating.
+
+## Prefer CI over local builds
+
+While the mode is on, prefer pushing and watching CI over a local build or full test suite as the gate before committing, pushing, or moving on. Pushing replaces `git test run`, `just precommit`, and full `mvn` or `npm test` runs.
+
+A narrow local run is fine when it is quicker than waiting for CI, such as one test class or module to show a red/green step.
+
+Git hooks still run on every commit; never bypass them with `--no-verify`.
 
 ## Push and watch
 
@@ -75,7 +82,7 @@ gh pr checks <number> --json name,state,link
 gh run view <run-id> --log-failed > <scratch>/ci-<run-id>.log
 ```
 
-Read the end of each log and fix the failures from it. A test that compares output against a recorded expected file prints the actual output in the log: copy it into the expected file by hand. Don't run the test locally to rerecord it.
+Read the end of each log and fix the failures from it. A test that compares output against a recorded expected file prints the actual output in the log: copy it into the expected file by hand rather than rebuilding locally to rerecord it.
 
 Commit each fix as a fixup of the commit that introduced the failure, fold it in with the `git:git-rebase` skill, push again, and watch again.
 

@@ -34,8 +34,19 @@ run_stop_hook() {
   [ "$output" = " No git test results found for HEAD." ]
 }
 
+@test "check-test-results.sh still warns when ciRemoteOnly is false" {
+  mkdir -p "$repo/.llm"
+  echo '{"ciRemoteOnly": false}' >"$repo/.llm/settings.json"
+
+  run_stop_hook
+
+  [ "$status" -eq 0 ]
+  [ "$output" = " No git test results found for HEAD." ]
+}
+
 @test "check-test-results.sh stays quiet in remote-only CI mode" {
-  git -C "$repo" config ci.remoteOnly true
+  mkdir -p "$repo/.llm"
+  echo '{"ciRemoteOnly": true}' >"$repo/.llm/settings.json"
 
   run_stop_hook
 
