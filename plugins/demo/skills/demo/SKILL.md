@@ -97,9 +97,8 @@ For a fix, run the identical input on both sides of it: build the old binary in 
 Present one step, stop, and wait. Never deliver a list of steps for sign-off in one go.
 
 - Track the remaining steps in internal todos across pauses.
-- At each pause, ask whether to continue to the named next step, following the session's question-routing rules with a question tool callable in the current mode (`AskUserQuestion` in Claude Code, a suitable Codex question tool; `request_user_input` only when the mode permits it). Offer continue, revisit, or stop when the tool supports options.
-- If no question tool is callable or the call fails, ask in plain text and end the turn.
-- Continue only on explicit sign-off. Silence, a timeout, or an empty tool response is not approval. After addressing a question or change request, ask again.
+- At each pause, ask the user whether to continue to the named next step, offering continue, revisit, or stop.
+- Continue only on explicit sign-off. Silence, a skipped question, or a reply that does not answer it is not approval. After addressing a question or change request, ask again.
 
 ## Annotate the output
 

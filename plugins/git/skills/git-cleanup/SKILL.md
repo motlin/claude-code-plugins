@@ -31,7 +31,7 @@ For every local branch other than main, report commits ahead of and behind main,
 
 ## Report and Ask
 
-Summarize the findings in a few short lines, then ask with `AskUserQuestion`, one question per area that has something to decide:
+Summarize the findings in a few short lines, then ask the user, one question per area that has something to decide:
 
 - **Uncommitted changes**: commit on the current branch, commit on a new branch, or discard.
 - **Untracked files**: add to `.gitignore`, add to `.git/info/exclude` for files that are local to this machine (IDE folders, `.llm/`), commit them, or leave them.

@@ -57,7 +57,7 @@ Show these statistics and the full ranked list as a markdown table with columns 
 
 ## Run a selected recipe
 
-Use AskUserQuestion to ask which recipe to run, if any, offering the top 3 leaf (non-composite) recipes by fully-qualified name.
+Stop and ask the user which recipe to run, if any, offering the top 3 leaf (non-composite) recipes by fully-qualified name.
 
 Check `git status --porcelain` first. If there are uncommitted changes, warn the user and ask whether to proceed; do not stash or discard them.
 

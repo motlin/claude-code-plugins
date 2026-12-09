@@ -33,9 +33,9 @@ Splitting branch `<current-branch>` into <N> branches:
 ...
 ```
 
-Ask via AskUserQuestion:
+Stop and ask the user, recommending "Proceed with these names":
 
-- "Proceed with these names" (recommended)
+- "Proceed with these names"
 - "Regenerate names"
 - "Use numbered naming" (`<current-branch>-1`, `-2`, etc.)
 - "Cancel"

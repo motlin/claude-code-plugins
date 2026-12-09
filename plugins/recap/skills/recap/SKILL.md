@@ -61,4 +61,4 @@ When a turn ends while work you started is still running — background shells, 
 
 Emit the footer on every turn: trivial answers, questions back to the user, refusals, and turns that changed nothing. Both lines are always present, even when the recap is short and the link is `None`.
 
-The footer is the whole ending — do not follow it with more prose. A closing question to the user, an AskUserQuestion call, or a still-running status block comes before the footer.
+The footer is the whole ending — do not follow it with more prose. A closing question to the user or a still-running status block comes before the footer.

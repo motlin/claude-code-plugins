@@ -13,7 +13,7 @@ Use the `markdown-tasks:tasks` skill for task format and script path rules. `<pl
 
 - Use the path the user gave after the skill name.
 - Otherwise, use the plan file you wrote or edited earlier in this conversation.
-- Otherwise, in Claude Code, pick the most recently modified `.md` file in `~/.claude/plans/` and confirm it with the user via `AskUserQuestion`, since concurrent sessions write plans to the same directory. If there are none, tell the user and stop.
+- Otherwise, in Claude Code, pick the most recently modified `.md` file in `~/.claude/plans/` and confirm it with the user before moving it, since concurrent sessions write plans to the same directory. If there are none, tell the user and stop.
 - In Codex, ask for the path.
 
 Read the plan to understand its steps.

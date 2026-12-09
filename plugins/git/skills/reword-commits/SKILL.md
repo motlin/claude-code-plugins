@@ -15,7 +15,7 @@ Use `git history reword` only: no interactive rebase, `git commit --amend`, `git
 
 ## Scope
 
-By default, reword the current branch's commits that aren't on its upstream: `<upstream>..HEAD`, falling back to `main..HEAD` or `master..HEAD`. If none apply, ask which base to use via AskUserQuestion.
+By default, reword the current branch's commits that aren't on its upstream: `<upstream>..HEAD`, falling back to `main..HEAD` or `master..HEAD`. If none apply, ask which base to use.
 
 If the user asks for "all branches", collect each local branch's commits not on its upstream (or the `main`/`master` fallback). A commit shared across branches is rewritten once, since `git history reword` updates every branch that contains it.
 
@@ -41,9 +41,9 @@ For each commit, draft one line that distills the full prior message (subject an
              AFTER:  <proposed single-line message>
 ```
 
-Then ask via AskUserQuestion:
+Then stop and ask the user, recommending "Apply all rewrites":
 
-- "Apply all rewrites" (recommended)
+- "Apply all rewrites"
 - "Apply a subset" (ask which SHAs)
 - "Regenerate proposals"
 - "Cancel"

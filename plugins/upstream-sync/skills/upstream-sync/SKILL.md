@@ -18,7 +18,7 @@ The orchestrator owns `features.md` and rewrites it every `registryEvery` invest
 
 ## Settle the safety model before anything else
 
-Find out whether interacting with upstream or the local app changes real data. For example, both sides may write to the user's real account, or opening a page may create a record. Ask the user (with AskUserQuestion in Claude Code), offering these options:
+Find out whether interacting with upstream or the local app changes real data. For example, both sides may write to the user's real account, or opening a page may create a record. Stop and ask the user, offering these options:
 
 - **Sandbox:** create one dedicated container, such as a top-level node, a scratch project or a test document. Investigators may edit only inside it, and may only read everywhere else.
 - **Strictly read-only:** no edits anywhere. Editing behavior is decoded from the DOM and the JS bundle.

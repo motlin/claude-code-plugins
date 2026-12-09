@@ -21,9 +21,9 @@ which should-skip-commit 2>/dev/null
 
 ## Choose the test command
 
-If a justfile with a `precommit` recipe exists, offer these with `AskUserQuestion`:
+If a justfile with a `precommit` recipe exists, stop and ask the user which of these to use, and recommend Standard:
 
-- **Standard (Recommended)**: clean-tree guards around `just precommit`, with skip logic
+- **Standard**: clean-tree guards around `just precommit`, with skip logic
 
     ```bash
     just --global-justfile _check-local-modifications && (should-skip-commit || just precommit) && just --global-justfile _check-local-modifications
