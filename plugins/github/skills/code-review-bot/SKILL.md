@@ -76,6 +76,18 @@ Write each reply so it stays accurate when someone rereads it later:
 - When a change is still in progress, say so plainly.
 - When the reply asks the user a question, end with the question.
 
+## Keep the conversation out of public replies
+
+A pull request thread is public, and the conversation with the user is private. The user chooses on purpose what to write in each, so treat the two as separate and keep track of where each thing was said.
+
+- In a reply, respond only to what is written in that thread. Describe the change and its technical reason.
+- Never mention the conversation, or that anything was asked or decided outside the thread. Don't write "per your request", "as you asked in chat", or "as discussed".
+- Never quote or paraphrase what the user said in the conversation: their reasons, opinions, plans, or decisions.
+- When a change the user asked for in the conversation lands in the pull request, report it in the conversation. If a thread has to mention the change, state it as a plain fact about the commit.
+- Never mention a file that another contributor could not open: one that is git-ignored, listed in `.git/info/exclude`, untracked, or outside the repository. That covers notes and task lists, scratch files, logs, local settings, and paths in the user's home directory. Refer only to files committed to the repository, by their repository-relative path.
+- The same holds for commit messages, pull request titles, and pull request descriptions.
+- When you hand a comment to a subagent, tell it which parts of its brief come from the thread and which are private background, and that private background must not appear in anything it posts.
+
 ## Report
 
 After each batch of replies, tell the user in the conversation which comments you handled, what changed, and which replies ask them a question. Then say that the listener is running again.
