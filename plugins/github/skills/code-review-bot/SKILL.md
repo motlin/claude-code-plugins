@@ -26,6 +26,15 @@ The listener exits after the first event. Every time it exits, start it again be
 
 Every bot reply also submits a review, so the bot's own replies wake the listener. When the only new reviews come from the bot, restart the listener and say nothing.
 
+The listener has no event for a conversation comment, the kind written in the box at the bottom of the pull request. The user writes those too, for example "LGTM" or feedback about the pull request as a whole, and none of them wakes the listener. Beside the listener, run a background loop that reads the conversation comments once a minute and exits when the user has written one that no later bot comment answers:
+
+```bash
+gh api --paginate repos/<owner>/<repo>/issues/<number>/comments \
+    --jq '.[] | "\(.id) \(.user.login) \(.created_at): \(.body)"'
+```
+
+When it exits, start it again before handling what it found. When watching several pull requests, run the same loop over all of them, and use it for inline comments as well.
+
 Stop watching when the pull request is merged or closed, or when the user says to stop.
 
 ## Read the new comments
@@ -68,7 +77,7 @@ Post as the bot only through the plugin's `github-app-gh` script. It mints a tok
 
 Check that the printed login ends in `[bot]`. If it doesn't, delete the reply with the user's permission and post it again once minting works. Never print the token, write it to a file, or put it in a command's output.
 
-Reply in the thread of the comment being answered, never as a new top-level comment. Name the commit that holds the change, using the short sha after the push.
+Reply in the thread of the comment being answered, never as a new top-level comment. A conversation comment has no thread, so answer it with a conversation comment: `gh api -X POST repos/<owner>/<repo>/issues/<number>/comments -f body='<reply>'`. Name the commit that holds the change, using the short sha after the push.
 
 Write each reply so it stays accurate when someone rereads it later:
 
