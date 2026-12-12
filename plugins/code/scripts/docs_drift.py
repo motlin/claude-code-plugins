@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from churn_rank import VENDORED, within  # noqa: E402
+from churn_rank import VENDORED, git, within  # noqa: E402
 
 DOC_NAMES = {'CLAUDE.md', 'AGENTS.md', 'SKILL.md'}
 LINK = re.compile(r'\[[^\]]*\]\(([^)\s]+)\)')
@@ -31,10 +31,6 @@ NUMBER = r'\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'
 SKIP = '<!-- docs-drift: skip -->'
 COUNT = re.compile(rf'\b(?:{NUMBER})\s+(?:skills|plugins|commands|recipes|tracks|tests|files|scripts|agents|hooks|'
                    r'tools|rules|steps|checks)\b', re.IGNORECASE)
-
-
-def git(root, *args):
-    return subprocess.run(['git', *args], cwd=root, check=True, capture_output=True, text=True).stdout
 
 
 def is_doc(path):
