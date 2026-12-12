@@ -29,6 +29,15 @@ def relative(root, path):
     return path.as_posix()
 
 
+def mentions(root, names, needle):
+    """Whether any of the named files under root contains needle."""
+    for name in names:
+        path = Path(root) / name
+        if path.is_file() and needle in path.read_text(errors='replace'):
+            return True
+    return False
+
+
 def skip_reason(path, entry, churn, min_lines):
     if VENDORED.search(path):
         return 'vendored'

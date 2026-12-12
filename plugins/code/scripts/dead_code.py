@@ -13,21 +13,13 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from churn_rank import TEST  # noqa: E402
+from churn_rank import TEST, mentions  # noqa: E402
 
 REWRITE_RECIPES = (
     'org.openrewrite.staticanalysis.RemoveUnusedPrivateMethods',
     'org.openrewrite.staticanalysis.RemoveUnusedPrivateFields',
     'org.openrewrite.staticanalysis.RemoveUnusedLocalVariables',
 )
-
-
-def mentions(root, names, needle):
-    for name in names:
-        path = Path(root) / name
-        if path.is_file() and needle in path.read_text(errors='replace'):
-            return True
-    return False
 
 
 def detect(root, which=shutil.which):
