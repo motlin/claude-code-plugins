@@ -13,6 +13,16 @@ assert_says() {
     return 1
 }
 
+# assert_says_all <label> <text> <phrase>... checks every phrase, naming each one missing.
+assert_says_all() {
+    local label="$1" text="$2" phrase failed=0
+    shift 2
+    for phrase in "$@"; do
+        assert_says "$label" "$text" "$phrase" || failed=1
+    done
+    return "$failed"
+}
+
 # assert_never_says <label> <text> <phrase> passes when the phrase is absent.
 assert_never_says() {
     [[ "$2" != *"$3"* ]] && return 0
