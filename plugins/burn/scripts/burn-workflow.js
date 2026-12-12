@@ -40,11 +40,14 @@ export const meta =
 //   gitTest      true when git-test is configured; the gate then runs `git test run`
 //   tier         { runs, votes, effort }; effort is passed to the track and idea agents and fills {level} in invokes
 //   reportTemplate absolute path of skills/burn/references/report-template.md
-//   runs         [{ track, shard, invokes, evidence, instructions }], in launch order
+//   runs         [{ track, shard, invokes, evidence, instructions, alone }], in plan order;
+//                alone is true for a track whose frontmatter sets it
 //   dismissed    [{ track, path, symbol }] findings the user dismissed
 const A = args || {};
 const TIER = A.tier;
 const PLANNED = A.runs.slice(0, TIER.runs);
+const ALONE = PLANNED.filter((r) => r.alone);
+const PARALLEL = PLANNED.filter((r) => !r.alone);
 const DROPPED = A.runs.slice(TIER.runs);
 const DISMISSED = A.dismissed || [];
 
@@ -219,8 +222,18 @@ const GATE_SCHEMA =
 			type: "string",
 			description: "the last lines of the test output",
 		},
+		untracked:
+		{
+			type: "array",
+			items:
+			{
+				type: "string",
+			},
+			description:
+				"every line `git status --porcelain` printed before the test command; empty when the worktree was clean",
+		},
 	},
-	required: ["passed", "output"],
+	required: ["passed", "output", "untracked"],
 };
 
 const RANK_SCHEMA =
@@ -338,8 +351,13 @@ The user decides whether the idea is wanted, so do not refute it for being a cho
 function gatePrompt(where)
 {
 	const command = A.gitTest ? `git test run ${A.base}..${where.branch}` : A.testCommand;
-	return `In ${where.worktree}, run \`${command}\` once in the background, because it can outlast the foreground command time limit, and wait for it to exit, however long it takes. Report whether it passed only once it has exited; a run you stopped waiting for is not a result. Do not edit, fix, retry or commit anything.`;
+	return `In ${where.worktree}, first run \`git status --porcelain\` and return every line it prints as untracked, so files left behind in the worktree are told apart from a test failure. Then run \`${command}\` once in the background, because it can outlast the foreground command time limit, and wait for it to exit, however long it takes. Report whether it passed only once it has exited; a run you stopped waiting for is not a result. Do not edit, fix, retry, clean or commit anything.`;
 }
+
+// A file left in the worktree can fail a formatter or lint check on its own,
+// so the reason names it apart from the test output.
+const gateReason = (gate) =>
+	gate.untracked.length ? `${gate.output}; untracked files present: ${gate.untracked.join(", ")}` : gate.output;
 
 // Steps outside git cannot ride on the branch, so they wait until the branch
 // has earned its place; a refuted or gate-failed run never carries them out.
@@ -563,7 +581,7 @@ async function verifyAndGate(where, outcome, verify, afterKept)
 			{
 				...outcome,
 				status: "gate-failed",
-				reason: gate ? gate.output : "the gate agent died",
+				reason: gate ? gateReason(gate) : "the gate agent died",
 			},
 		);
 	}
@@ -642,34 +660,43 @@ async function ideaChain(f)
 	return verifyAndGate(where, outcome, (vote) => ideaVerifyPrompt(where, result, vote), null);
 }
 
-// Every run launches at once and is never capped: spending the quota is the
-// point, and each branch arrives with the evidence a reviewer needs.
-async function runAll(items, chain, identify)
+const runOne = (item, chain, identify) =>
+	chain(item)
+		.catch((e) => (
+		{
+			...identify(item),
+			track: item.track,
+			shard: item.shard || item.path,
+			status: "failed",
+			reason: String(e),
+		}))
+		.then((outcome) =>
+		{
+			log(`${outcome.id}: ${outcome.status}${outcome.reason ? ` (${outcome.reason})` : ""}`);
+			return outcome;
+		});
+
+// Every run given to runAll launches at once and none is capped: spending the
+// quota is the point, and each branch arrives with the evidence a reviewer needs.
+const runAll = (items, chain, identify) => Promise.all(items.map((item) => runOne(item, chain, identify)));
+
+// A track that compares full test runs or timings is skewed by the load of the
+// others, so each alone run goes by itself, through verify and gate, after the
+// parallel runs have finished.
+async function runSerially(items, chain, identify)
 {
-	return Promise.all(
-		items.map((item) =>
-			chain(item)
-				.catch((e) => (
-				{
-					...identify(item),
-					track: item.track,
-					shard: item.shard || item.path,
-					status: "failed",
-					reason: String(e),
-				}))
-				.then((outcome) =>
-				{
-					log(`${outcome.id}: ${outcome.status}${outcome.reason ? ` (${outcome.reason})` : ""}`);
-					return outcome;
-				}),
-		),
-	);
+	const outcomes = [];
+	for (const item of items) outcomes.push(await runOne(item, chain, identify));
+	return outcomes;
 }
 
 phase("Run tracks");
 if (DROPPED.length)
 	log(`Tier allows ${TIER.runs} runs; not launched: ${DROPPED.map((r) => identity(r).id).join(", ")}`);
-const trackOutcomes = await runAll(PLANNED, trackChain, identity);
+const trackOutcomes = [
+	...(await runAll(PARALLEL, trackChain, identity)),
+	...(await runSerially(ALONE, trackChain, identity)),
+];
 
 const ideas = [];
 const seen = new Set(dismissedKeys);
