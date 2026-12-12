@@ -8,7 +8,7 @@ KEYS = {'name', 'applies', 'shard', 'invokes', 'evidence'}
 OPTIONAL = {'alone'}
 APPLIES = {'any', 'has-tests', 'has-coverage-tool', 'lacks-coverage-tool', 'has-mutation-tool', 'has-prompts',
            'has-memories', 'has-docs', 'has-dependencies', 'has-type-checker', 'has-template',
-           'has-paid-services'}
+           'has-paid-services', 'has-dead-code-linter'}
 SHARDS = {'directory', 'file-set', 'whole-repo', 'skill'}
 
 
@@ -38,13 +38,13 @@ class TrackFilesTest(unittest.TestCase):
                 self.assertEqual(set(keys) - OPTIONAL, KEYS)
                 self.assertIn(keys.get('alone', 'true'), {'true'})
                 self.assertEqual(keys['name'], path.stem)
-                self.assertIn(keys['applies'], APPLIES)
+                self.assertIn(keys['applies'], APPLIES | {f'not {key}' for key in APPLIES - {'any'}})
                 self.assertIn(keys['shard'], SHARDS)
                 self.assertIn('{paths}', keys['invokes'])
                 self.assertTrue(keys['evidence'])
                 self.assertTrue(body)
                 if keys['applies'] != 'any':
-                    self.assertIn(f"- `{keys['applies']}`:", SKILL.read_text())
+                    self.assertIn(f"- `{keys['applies'].removeprefix('not ')}`:", SKILL.read_text())
 
     def test_tracks_that_compare_full_test_runs_or_timings_run_alone(self):
         alone = {path.stem for path in TRACKS.glob('*.md') if parse(path)[0].get('alone') == 'true'}
@@ -81,6 +81,14 @@ class TrackFilesTest(unittest.TestCase):
         self.assertEqual((keys['applies'], keys['shard']), ('lacks-coverage-tool', 'whole-repo'))
         for phrase in ('@vitest/coverage-v8', 'coverage.py', 'just coverage', 'coverage/lcov.info',
                        'default test command', 'git test run', 'CLAUDE.md'):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, body)
+
+    def test_dead_code_skips_repos_a_linter_gates_and_turns_one_on_before_sweeping(self):
+        keys, body = parse(TRACKS / 'dead-code.md')
+        self.assertEqual(keys['applies'], 'not has-dead-code-linter')
+        self.assertEqual(keys['shard'], 'whole-repo')
+        for phrase in ('knip', 'vulture', 'deadcode', 'clippy', 'test command', 'code:dead-code'):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, body)
 
