@@ -67,9 +67,10 @@ isolated_home() {
   echo "$home"
 }
 
-@test "worktree-setup creates the worktree at .claude/worktrees/<name> when the input has no path" {
+@test "worktree-setup creates the worktree at .claude/worktrees/<name> from HEAD when the input has no path" {
   source="$BATS_TEST_TMPDIR/source"
   make_source_repo "$source"
+  local_head="$(git -C "$source" rev-parse HEAD)"
   home="$(isolated_home head)"
   input="$(jq --null-input --arg cwd "$source" '{cwd: $cwd, name: "feature-x"}')"
 
@@ -78,37 +79,16 @@ isolated_home() {
   [ "$status" -eq 0 ]
   expected="$source/.claude/worktrees/feature-x"
   [ "$output" = "$expected" ]
+  [ "${#lines[@]}" -eq 1 ]
+  [[ "$stderr" == *"from HEAD"* ]]
+  [[ "$stderr" == *"Worktree setup complete"* ]]
   [ -d "$expected" ]
   physical_path="$(command cd "$expected" && pwd -P)"
   git -C "$source" worktree list --porcelain | grep --fixed-strings --quiet "worktree $physical_path"
   [ "$(git -C "$expected" rev-parse --abbrev-ref HEAD)" = "feature-x" ]
-}
-
-@test "worktree-setup prints only the worktree path on stdout" {
-  source="$BATS_TEST_TMPDIR/source"
-  make_source_repo "$source"
-  home="$(isolated_home head)"
-  input="$(jq --null-input --arg cwd "$source" '{cwd: $cwd, name: "feature-x"}')"
-
-  run --separate-stderr env HOME="$home" "$(hook_script)" <<<"$input"
-
-  [ "$status" -eq 0 ]
-  [ "${#lines[@]}" -eq 1 ]
-  [[ "$stderr" == *"Worktree setup complete"* ]]
-}
-
-@test "worktree-setup copies gitignored files into the worktree it created" {
-  source="$BATS_TEST_TMPDIR/source"
-  make_source_repo "$source"
-  home="$(isolated_home head)"
-  input="$(jq --null-input --arg cwd "$source" '{cwd: $cwd, name: "feature-x"}')"
-
-  run --separate-stderr env HOME="$home" "$(hook_script)" <<<"$input"
-
-  [ "$status" -eq 0 ]
-  copied="$source/.claude/worktrees/feature-x/secret.local"
-  [ "$(cat "$copied")" = "local-only" ]
-  [ "$(owner_ids "$copied")" = "$(owner_ids "$source/secret.local")" ]
+  [ "$(git -C "$expected" rev-parse HEAD)" = "$local_head" ]
+  [ "$(cat "$expected/secret.local")" = "local-only" ]
+  [ "$(owner_ids "$expected/secret.local")" = "$(owner_ids "$source/secret.local")" ]
 }
 
 @test "worktree-setup reuses an existing branch with the worktree name" {
@@ -145,20 +125,6 @@ isolated_home() {
   [ "$status" -eq 0 ]
   [[ "$stderr" == *"from origin/main"* ]]
   [ "$(git -C "$source/.claude/worktrees/fresh-branch" rev-parse HEAD)" = "$remote_head" ]
-}
-
-@test "worktree-setup branches from HEAD when baseRef is head" {
-  source="$BATS_TEST_TMPDIR/source"
-  make_source_repo "$source"
-  local_head="$(git -C "$source" rev-parse HEAD)"
-  home="$(isolated_home head)"
-  input="$(jq --null-input --arg cwd "$source" '{cwd: $cwd, name: "head-branch"}')"
-
-  run --separate-stderr env HOME="$home" "$(hook_script)" <<<"$input"
-
-  [ "$status" -eq 0 ]
-  [[ "$stderr" == *"from HEAD"* ]]
-  [ "$(git -C "$source/.claude/worktrees/head-branch" rev-parse HEAD)" = "$local_head" ]
 }
 
 @test "worktree-setup decorates a pre-created worktree when the input carries a path" {
