@@ -4,7 +4,7 @@ Non-obvious problems that show up on repos with many branches and worktrees. `or
 
 ## Worktree-per-branch parallel rebase (Phase 2)
 
-`git-all` rebases serially in the main worktree and halts on the first conflict, leaving it detached and mid-rebase. For a large backlog, rebase each top branch in its own throwaway worktree, in parallel, so the main checkout is untouched and conflicts stay isolated.
+`git-all` first replays every branch that moves cleanly without a checkout, then rebases the rest serially in the main worktree and halts on the first conflict, leaving it detached and mid-rebase. For a large backlog of branches that don't replay cleanly, rebase each top branch in its own throwaway worktree, in parallel, so the main checkout is untouched and conflicts stay isolated.
 
 For each branch that needs rebasing, spawn a subagent that follows the `git:conflicts` skill and:
 
@@ -34,7 +34,7 @@ git-test checks out each commit in the working tree, so give it a worktree to ch
 - `git -C <main> worktree add --detach <scratch>/wt-test origin/main`
 - Copy the gitignored build-env files the build needs (commonly `.envrc`, `.mise/config.local.toml`, `CLAUDE.local.md`). Being gitignored, they won't trip a `_check-local-modifications` step.
 - `mise trust <wt>` if the repo uses mise. The toolchain usually comes from global mise shims.
-- With `<wt>` as the working directory, follow the `build:test-all` skill with `UPSTREAM_REMOTE=origin`, or run its `scripts/test-all default --verbose --verbose` directly. Drop the default `--retest` flag so git-test caches by tree and builds each unique tree once; rebased branches often share only a handful of unique trees.
+- With `<wt>` as the working directory, follow the `build:test-all` skill with `UPSTREAM_REMOTE` set to the repo's upstream remote, or run its `scripts/test-all default --verbose --verbose` directly. Drop the default `--retest` flag so git-test caches by tree and builds each unique tree once; rebased branches often share only a handful of unique trees.
 - Launch long runs as a tracked background task so you get a completion notification, not `nohup … &`. Watch the first build to catch an env-wide failure early.
 - Tear down with `git worktree remove --no-force`.
 
