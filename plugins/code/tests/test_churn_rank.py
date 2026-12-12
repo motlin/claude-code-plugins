@@ -73,6 +73,14 @@ class ChurnTest(unittest.TestCase):
             self.assertEqual(churn_rank.churn_counts(root, '1.year'), {'a.py': 2, 'b.py': 1})
 
 
+class WithinTest(unittest.TestCase):
+    def test_a_path_is_within_a_scope_it_names_or_lies_under(self):
+        scopes = ['src/', 'lib/b.py']
+        self.assertEqual([churn_rank.within(path, scopes) for path in ('src/a.py', 'lib/b.py', 'lib/c.py', 'srcx/a.py')],
+                         [True, True, False, False])
+        self.assertEqual(churn_rank.within('any.py', []), True)
+
+
 class MainTest(unittest.TestCase):
     def test_paths_limit_the_ranking_to_files_under_those_directories(self):
         with tempfile.TemporaryDirectory() as root:
