@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from churn_rank import GENERATED, TEST, VENDORED, churn_counts  # noqa: E402
+from churn_rank import GENERATED, TEST, VENDORED, churn_counts, mentions  # noqa: E402
 
 KINDS = (
     ('relational', re.compile(r'\s(===|!==|==|!=|<=|>=|<|>)\s')),
@@ -27,14 +27,6 @@ COMMENT = re.compile(r'^(#|//|/\*|\*|--)')
 ARID = re.compile(r'\b(log|logger|logging|console|print|println|printf|eprintln|time|Date|datetime|now|sleep|'
                   r'deadline|timeout|clock|metrics?|counter|gauge|histogram|trace|tracing|span|reserve|'
                   r'with_capacity|ensureCapacity)\b')
-
-
-def mentions(root, names, needle):
-    for name in names:
-        path = Path(root) / name
-        if path.is_file() and needle in path.read_text(errors='replace'):
-            return True
-    return False
 
 
 def detect(root, which=shutil.which):

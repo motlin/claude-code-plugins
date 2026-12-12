@@ -16,6 +16,15 @@ GENERATED = re.compile(r'(^|/)(generated|gen|dist|build|target)/|_pb2\.py$|\.pb\
 TEST = re.compile(r'(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*$|_test\.\w+$|\.(test|spec)\.\w+$|Tests?\.\w+$')
 
 
+def mentions(root, names, needle):
+    """Whether any of the named files under root contains needle."""
+    for name in names:
+        path = Path(root) / name
+        if path.is_file() and needle in path.read_text(errors='replace'):
+            return True
+    return False
+
+
 def skip_reason(path, entry, churn, min_lines):
     if VENDORED.search(path):
         return 'vendored'
