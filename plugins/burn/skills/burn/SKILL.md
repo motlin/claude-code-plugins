@@ -50,6 +50,7 @@ Each track file under `references/tracks/` declares an `applies` key: `any`, or 
 
 - `has-tests`: a test command was found and the repo contains test files.
 - `has-coverage-tool`: c8 or `--coverage` support in Jest or Vitest, coverage.py or pytest-cov, Go's `-coverprofile`, `cargo tarpaulin`, or JaCoCo.
+- `lacks-coverage-tool`: `has-tests` is detected and `has-coverage-tool` is not. Exactly one of the coverage and coverage-setup tracks applies: coverage-setup adds a provider kept out of the default test command, and once that branch merges, later runs detect `has-coverage-tool` and run the coverage track.
 - `has-mutation-tool`: Stryker, PIT, mutmut or cargo-mutants.
 - `has-prompts`: the repo has skills (`SKILL.md`), agents, commands, hooks, or a `CLAUDE.md` or `AGENTS.md`.
 - `has-memories`: the repository's auto-memory folder, `~/.claude/projects/<slug>/memory/` with `<slug>` the repository path with every character other than a letter or digit replaced by `-`, holds memory files.

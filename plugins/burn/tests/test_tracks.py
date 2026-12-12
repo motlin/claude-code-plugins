@@ -2,9 +2,10 @@
 from pathlib import Path
 import unittest
 
-TRACKS = Path(__file__).resolve().parents[1] / 'skills/burn/references/tracks'
+SKILL = Path(__file__).resolve().parents[1] / 'skills/burn/SKILL.md'
+TRACKS = SKILL.parent / 'references/tracks'
 KEYS = {'name', 'applies', 'shard', 'invokes', 'evidence'}
-APPLIES = {'any', 'has-tests', 'has-coverage-tool', 'has-mutation-tool', 'has-prompts',
+APPLIES = {'any', 'has-tests', 'has-coverage-tool', 'lacks-coverage-tool', 'has-mutation-tool', 'has-prompts',
            'has-memories', 'has-docs', 'has-dependencies', 'has-type-checker', 'has-template',
            'has-paid-services'}
 SHARDS = {'directory', 'file-set', 'whole-repo', 'skill'}
@@ -22,7 +23,7 @@ def parse(path):
 
 class TrackFilesTest(unittest.TestCase):
     def test_the_core_and_further_tracks_exist(self):
-        self.assertLessEqual({'code-review', 'coverage', 'mutation', 'test-speed', 'test-assertions',
+        self.assertLessEqual({'code-review', 'coverage', 'coverage-setup', 'mutation', 'test-speed', 'test-assertions',
                               'dead-code', 'docs-drift', 'duplication', 'prompt-audit',
                               'plugin-quality', 'build-warnings', 'memory', 'diataxis',
                               'retry-removal', 'dependency-bumps', 'type-strictness', 'skill-review', 'template-sync',
@@ -40,6 +41,8 @@ class TrackFilesTest(unittest.TestCase):
                 self.assertIn('{paths}', keys['invokes'])
                 self.assertTrue(keys['evidence'])
                 self.assertTrue(body)
+                if keys['applies'] != 'any':
+                    self.assertIn(f"- `{keys['applies']}`:", SKILL.read_text())
 
     def test_plugin_quality_runs_the_instruction_and_mod_skills_wherever_there_are_prompts(self):
         keys, body = parse(TRACKS / 'plugin-quality.md')
@@ -63,6 +66,16 @@ class TrackFilesTest(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, body)
         self.assertNotIn('task_add.py', body)
+
+    def test_coverage_measures_where_a_provider_exists_and_coverage_setup_adds_one_off_by_default(self):
+        coverage, _ = parse(TRACKS / 'coverage.md')
+        self.assertEqual(coverage['applies'], 'has-coverage-tool')
+        keys, body = parse(TRACKS / 'coverage-setup.md')
+        self.assertEqual((keys['applies'], keys['shard']), ('lacks-coverage-tool', 'whole-repo'))
+        for phrase in ('@vitest/coverage-v8', 'coverage.py', 'just coverage', 'coverage/lcov.info',
+                       'default test command', 'git test run', 'CLAUDE.md'):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, body)
 
 
 if __name__ == '__main__':
