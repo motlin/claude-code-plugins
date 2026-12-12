@@ -63,6 +63,7 @@ If no task is returned, go to archiving. Otherwise:
 - Record the current `HEAD` commit.
 - Spawn one fresh subagent and direct it to follow the `markdown-tasks:do-one-task` skill. Add no other instructions to the worker prompt. The worker extracts its own task, implements only that task, runs the finish workflow, leaves exactly one commit, and marks the task complete itself.
 - Wait for the worker before starting another. Never run workers concurrently; they share the task file and the Git worktree.
+- If the worker goes quiet saying it is waiting on its own background work, check its commit and task state right away instead of waiting for a notification that may not come. When it has committed and marked its task, message it to finish; when it is stuck, stop it and handle the result as a failure.
 
 ## Handle the Worker Result
 
