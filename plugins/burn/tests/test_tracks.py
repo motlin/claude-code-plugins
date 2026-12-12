@@ -22,7 +22,7 @@ def parse(path):
 
 class TrackFilesTest(unittest.TestCase):
     def test_the_core_and_further_tracks_exist(self):
-        self.assertLessEqual({'code-review', 'coverage', 'mutation', 'test-speed', 'test-assertions',
+        self.assertEqual({'code-review', 'coverage', 'mutation', 'test-speed', 'test-assertions',
                               'dead-code', 'docs-drift', 'duplication', 'prompt-audit',
                               'plugin-quality', 'build-warnings', 'memory', 'diataxis',
                               'retry-removal', 'dependency-bumps', 'type-strictness', 'skill-review', 'template-sync',
@@ -44,9 +44,10 @@ class TrackFilesTest(unittest.TestCase):
     def test_plugin_quality_runs_the_instruction_and_mod_skills_wherever_there_are_prompts(self):
         keys, body = parse(TRACKS / 'plugin-quality.md')
         self.assertEqual(keys['applies'], 'has-prompts')
+        self.assertEqual(keys['invokes'], 'plugin-and-skill-dev:writing-instructions, '
+                         'anthropic-skills:skill-creator and plugin-authoring over {paths}')
         for skill in ('plugin-and-skill-dev:writing-instructions', 'plugin-authoring'):
             with self.subTest(skill=skill):
-                self.assertIn(skill, keys['invokes'])
                 self.assertIn(skill, body)
 
     def test_cloud_cost_applies_to_paid_hosting_and_names_each_provider(self):
