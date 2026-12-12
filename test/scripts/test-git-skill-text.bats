@@ -57,17 +57,26 @@ assert_before() {
         "git commit --fixup <sha>"
 }
 
-@test "rebase-all skill text" {
-    local text failed=0
+@test "rebase and rebase-all skill text" {
+    local text rebase_text rule failed=0
     IFS= read -r -d '' text <"$SKILLS/rebase-all/SKILL.md" || true
+    IFS= read -r -d '' rebase_text <"$SKILLS/git-rebase/SKILL.md" || true
+
+    # The rebase scripts default UPSTREAM_REMOTE to upstream, so in a repo with
+    # only origin they fail at fetch unless the skill passes the override.
+    # shellcheck disable=SC2016
+    rule='When the repository has no `upstream` remote, pass `UPSTREAM_REMOTE=origin`, and suggest adding `export UPSTREAM_REMOTE=origin` to the project'\''s `.envrc`.'
 
     assert_says_all "rebase-all SKILL.md" "$text" \
         "<plugin-root>/scripts/rebase-all" \
         "Ask the user before running" \
-        "replay-all" || failed=1
+        "replay-all" \
+        "$rule" || failed=1
+    assert_says "git-rebase SKILL.md" "$rebase_text" "$rule" || failed=1
 
     # git-all chains delete-merged, which deletes remote branches without asking.
     assert_never_says "rebase-all SKILL.md" "$text" "scripts/git-all" || failed=1
+    assert_never_says "git-rebase SKILL.md" "$rebase_text" "environment overrides" || failed=1
 
     [ "$failed" -eq 0 ]
 }
