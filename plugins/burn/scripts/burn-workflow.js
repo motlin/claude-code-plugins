@@ -328,6 +328,11 @@ const inFlightNote = IN_FLIGHT.length
 	? `Work already done on other branches, waiting to land; never redo it or raise it as a finding:\n${IN_FLIGHT.map((w) => `- ${w.branch}: ${w.subjects.join("; ")}`).join("\n")}\n\n`
 	: "";
 
+// The gate runs in the worktree as its agent left it, so an untracked test
+// report there can fail a formatter check that has nothing to do with the branch.
+const leaveClean = (where) =>
+	`Before you return, leave \`git status\` in ${where.worktree} clean: commit what belongs on the branch and delete every untracked file you made that does not, such as test reports, because the test gate runs in this worktree as you leave it.`;
+
 const findingKey = (f) => [f.track, f.path, f.symbol].join("\0");
 const dismissedKeys = new Set(DISMISSED.map(findingKey));
 
@@ -337,7 +342,7 @@ function trackPrompt(run, where)
 	const dismissed = DISMISSED.filter((f) => f.track === run.track);
 	return `You are the ${run.track} track of a burn run over ${A.repo}. Work only on existing code in ${run.shard}.
 
-Create your worktree first: \`git -C ${A.repo} worktree add ${where.worktree} -b ${where.branch} ${A.base}\`. If that command fails, stop: change nothing, create no other worktree, and return committed: false. Later steps look for your work at exactly ${where.worktree}. Work and commit only inside ${where.worktree}, following the repo's commit conventions. Never push, never open a PR, never touch ${A.repo} itself.
+Create your worktree first: \`git -C ${A.repo} worktree add ${where.worktree} -b ${where.branch} ${A.base}\`. If that command fails, stop: change nothing, create no other worktree, and return committed: false. Later steps look for your work at exactly ${where.worktree}. Work and commit only inside ${where.worktree}, following the repo's commit conventions. Never push, never open a PR, never touch ${A.repo} itself. ${leaveClean(where)}
 
 Invoke: ${invocation}, unattended.
 
@@ -362,7 +367,7 @@ function ideaPrompt(f, where)
 ${f.title} (${f.path}, ${f.symbol})
 ${f.details}
 
-${inFlightNote}Create your worktree first: \`git -C ${A.repo} worktree add ${where.worktree} -b ${where.branch} ${A.base}\`. If that command fails, stop: change nothing, create no other worktree, and return committed: false. Work and commit only inside ${where.worktree}, following the repo's commit conventions. Never push, never open a PR, never touch ${A.repo} itself.
+${inFlightNote}Create your worktree first: \`git -C ${A.repo} worktree add ${where.worktree} -b ${where.branch} ${A.base}\`. If that command fails, stop: change nothing, create no other worktree, and return committed: false. Work and commit only inside ${where.worktree}, following the repo's commit conventions. Never push, never open a PR, never touch ${A.repo} itself. ${leaveClean(where)}
 
 Implement the change completely, as if the user had asked for it: the code, its tests, and the docs it touches, with the repo's tests passing. When the question has more than one answer, build the one you prefer and name the other as the alternative.
 
