@@ -176,7 +176,8 @@ def render(spec, sections, root, runtime=None, single=False):
     return files, warnings
 
 
-def main():
+def main(argv=None, render=render):
+    """Run the CLI on `argv`; `render` turns prepared sections into (files, stale step IDs)."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path.cwd())
     parser.add_argument('--spec', type=Path, required=True)
@@ -185,7 +186,7 @@ def main():
     parser.add_argument('--runtime', type=Path, help='Renderer runtime installed by setup.py; defaults to ROOT/.llm/code-walkthrough')
     parser.add_argument('--check', action='store_true', help='Fail on stale HTML or unreviewed excerpts; leave specification and output unchanged')
     parser.add_argument('--review', action='append', default=[], metavar='STEP_ID', help='Record a reviewed excerpt; repeat for specific steps, or use all after reviewing every explanation')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.check and args.review:
         parser.error('--check and --review cannot be combined')
     if not args.single_page and args.output.suffix == '.html':

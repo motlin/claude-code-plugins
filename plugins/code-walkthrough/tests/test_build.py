@@ -1,7 +1,9 @@
 """Source alignment and reproducibility contracts for the walkthrough renderer."""
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 from html.parser import HTMLParser
 import importlib.util
+import io
 import json
 import re
 from pathlib import Path
@@ -15,6 +17,11 @@ RUNTIME = PLUGIN.parents[1] / '.llm/code-walkthrough'
 spec = importlib.util.spec_from_file_location('walkthrough_build', PLUGIN / 'scripts/build.py')
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
+
+
+def fake_render(spec, sections, root, runtime=None, single=False):
+    """Stand in for Astro: the page shows each step's lines and digest, so a moved or changed excerpt changes it."""
+    return {'index.html': repr(sections)}, [step['id'] for section in sections for step in section['steps'] if step['stale']]
 
 
 class CodeText(HTMLParser):
@@ -64,6 +71,13 @@ class RendererTests(unittest.TestCase):
         mode = [] if output else ['--single-page']
         return subprocess.run([sys.executable, str(PLUGIN / 'scripts/build.py'), '--runtime', str(RUNTIME), '--root', str(self.root), '--spec', str(self.spec_path), '--output', str(output or self.output), *mode, *arguments], capture_output=True, text=True)
 
+    def main(self, *arguments):
+        """Run build.main in-process on the single-page output with fake_render: (exit code, stdout, stderr)."""
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            code = build.main(['--root', str(self.root), '--spec', str(self.spec_path), '--output', str(self.output), '--single-page', *arguments], render=fake_render)
+        return code, stdout.getvalue(), stderr.getvalue()
+
     def test_anchor_range_and_review_survive_line_insertion(self):
         first, last, digest = build.resolve(self.source, 'function tick()', 'end -- tick')
         shifted = build.resolve('-- extra\n' + self.source, 'function tick()', 'end -- tick')
@@ -109,7 +123,7 @@ class RendererTests(unittest.TestCase):
         page = files['index.html']
         self.assertEqual((page.count('Toy · Complete file'), page.count('<span class="k">tick</span>'), page.count('Lua · Complete file')), (3, 6, 0))
 
-    def test_python_experiment_and_scripts_are_embedded(self):
+    def test_python_experiment_and_scripts_are_embedded_and_rebuild_identically(self):
         (self.root / 'sample.py').write_text('def tick():\n    return 1\n')
         (self.root / 'experiment.html').write_text('<div class="lab">A counter experiment</div>')
         (self.root / 'experiment.js').write_text('window.exampleCounter = 0;')
@@ -128,6 +142,8 @@ class RendererTests(unittest.TestCase):
                 self.assertIn(text, page)
         preface = '<section class="preface" id="demo"><div class="preface-body"><h2>Run the counter</h2><pre><code>$ counter --help</code></pre></div></section>'
         self.assertLess(page.index(preface), page.index('id="section-1"'))
+        check = self.cli('--check')
+        self.assertEqual((check.returncode, check.stdout, check.stderr), (0, 'HTML matches current source and reviewed excerpts.\n', ''))
 
     def test_pages_give_each_preface_and_section_its_own_url(self):
         (self.root / 'other.lua').write_text('return 2\n')
@@ -167,19 +183,21 @@ class RendererTests(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (2, 'Pages are written to a directory; pass --single-page for one HTML file: ' + str(self.root / 'site.html') + '\n'))
 
     def test_changed_excerpt_requires_review_but_relocation_does_not(self):
-        self.assertEqual(self.cli('--review', 'tick').returncode, 0)
+        built, matches = (0, f'Built {self.output}: 1 complete source panels.\n', ''), (0, 'HTML matches current source and reviewed excerpts.\n', '')
+        self.assertEqual(self.main('--review', 'tick'), built)
         (self.root / 'sample.lua').write_text('-- extra\n' + self.source)
-        self.assertEqual((self.cli().returncode, self.cli('--check').returncode), (0, 0))
+        self.assertEqual((self.main(), self.main('--check')), (built, matches))
         (self.root / 'sample.lua').write_text(self.source.replace('return x', 'return x + 1'))
-        self.assertEqual((self.cli().stderr, self.cli('--check').returncode), ('Needs review: tick\n', 1))
+        self.assertEqual((self.main(), self.main('--check')), ((0, built[1], 'Needs review: tick\n'), (1, '', 'Needs review: tick\n')))
 
-    def test_check_is_read_only_and_rebuild_is_deterministic(self):
-        self.assertEqual(self.cli('--review', 'all').returncode, 0)
+    def test_check_and_plain_builds_leave_the_spec_alone_and_a_failing_check_writes_nothing(self):
+        self.assertEqual(self.main('--review', 'all')[0], 0)
         before = (self.spec_path.read_bytes(), self.output.read_bytes())
-        self.assertEqual((self.cli('--check').returncode, self.cli().returncode), (0, 0))
-        self.assertEqual((self.spec_path.read_bytes(), self.output.read_bytes()), before)
+        self.assertEqual((self.main('--check')[0], self.main()[0], self.spec_path.read_bytes(), self.output.read_bytes()), (0, 0, *before))
+        (self.root / 'sample.lua').write_text('-- extra\n' + self.source)
+        self.assertEqual((self.main('--check'), self.spec_path.read_bytes(), self.output.read_bytes()), ((1, '', 'Rendered HTML is stale.\n'), *before))
         self.output.write_text('stale output')
-        self.assertEqual((self.cli('--check').returncode, self.output.read_text()), (1, 'stale output'))
+        self.assertEqual((self.main('--check'), self.output.read_text()), ((1, '', 'Rendered HTML is stale.\n'), 'stale output'))
 
     def test_invalid_anchor_does_not_overwrite_existing_output(self):
         self.output.write_text('previous output')
@@ -199,7 +217,7 @@ class RendererTests(unittest.TestCase):
     def test_review_only_accepts_selected_steps(self):
         self.spec['sections'][0]['steps'].append({'id': 'setup', 'title': 'Initialize x', 'start': 'local x = 1', 'html': '<p>Start at one.</p>'})
         self.spec_path.write_text(json.dumps(self.spec))
-        self.assertEqual(self.cli('--review', 'tick').returncode, 0)
+        self.assertEqual(self.main('--review', 'tick')[0], 0)
         resolved = build.prepare(json.loads(self.spec_path.read_text()), self.root)
         self.assertEqual([(s['id'], s['stale']) for s in resolved[0]['steps']], [('tick', False), ('setup', True)])
 
