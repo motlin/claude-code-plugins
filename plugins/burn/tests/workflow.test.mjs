@@ -209,12 +209,19 @@ test("each run gets its branch, verify votes and a gate; kept worktrees are remo
 		prompt(calls, "track:code-review-src-a"),
 		/worktree add \/worktrees\/repo-burn-2000-01-01-code-review-src-a -b burn\/2000-01-01\/code-review-src-a abc123`\. If that command fails, stop: change nothing, create no other worktree, and return committed: false\./,
 	);
+	assert.match(
+		prompt(calls, "track:code-review-src-a"),
+		/Before you return, leave `git status` in \/worktrees\/repo-burn-2000-01-01-code-review-src-a clean/,
+	);
 	assert.match(prompt(calls, "gate:code-review-src-a"), /run `just test` once in the background/);
 	assert.match(prompt(calls, "gate:code-review-src-a"), /wait for it to exit, however long it takes/);
 	const cleanups = calls.filter((c) => c.label.startsWith("cleanup:"));
 	assert.deepEqual(cleanups.length, 3);
 	cleanups.forEach((c) => assert.doesNotMatch(c.prompt, /--force|branch -[dD]/));
 	calls.forEach((c) => assert.match(c.prompt, /The user is away until the run ends: ask them nothing/, c.label));
+	calls.forEach((c) =>
+		assert.match(c.prompt, /Never run `git stash`: refs\/stash is shared by every worktree/, c.label),
+	);
 	assert.deepEqual(
 		[...new Set(phases)].filter((p) => !meta.phases.some((m) => m.title === p)),
 		[],
@@ -455,6 +462,10 @@ test("design questions are built once each as idea branches, deduplicated across
 		/worktree add \/worktrees\/repo-burn-2000-01-01-idea-fix-parse -b burn\/2000-01-01\/idea-fix-parse abc123`/,
 	);
 	assert.match(prompt(calls, "idea:fix-parse"), /details parse/);
+	assert.match(
+		prompt(calls, "idea:fix-parse"),
+		/Before you return, leave `git status` in \/worktrees\/repo-burn-2000-01-01-idea-fix-parse clean/,
+	);
 	assert.deepEqual(calls.find((c) => c.label === "idea:fix-parse").effort, "high");
 	const report = prompt(calls, "rank-and-report");
 	assert.doesNotMatch(report, /"symbol": "gone"/);
