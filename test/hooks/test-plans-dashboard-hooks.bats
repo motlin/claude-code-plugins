@@ -63,23 +63,29 @@ captured_payload() {
 }
 
 @test "SessionEnd returns before a slow dashboard responds" {
+  # The mock dashboard stays unanswered until the test releases it, so the hook
+  # can only return first if it does not wait for the POST. A hook that waits
+  # blocks here instead of failing.
+  release="$BATS_TEST_TMPDIR/release"
+  finished="$BATS_TEST_TMPDIR/finished"
+  mkfifo "$release" "$finished"
+  exec {release_fd}<>"$release" {finished_fd}<>"$finished"
   cat >"$mock_bin/curl" <<'MOCK'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >"$CURL_CAPTURE_FILE"
-sleep 3
+read -r _ <"$CURL_RELEASE"
+touch "$CURL_CAPTURE_FILE.answered"
+echo >"$CURL_FINISHED"
 MOCK
   input="$(jq --null-input '{session_id: "exiting-session", hook_event_name: "SessionEnd"}')"
 
-  SECONDS=0
   run env PATH="$mock_bin:$PATH" CURL_CAPTURE_FILE="$capture_file" \
+    CURL_RELEASE="$release" CURL_FINISHED="$finished" \
     "$PROJECT_ROOT/plugins/plans-dashboard/scripts/post-hook.sh" SessionEnd <<<"$input"
-  elapsed="$SECONDS"
   [ "$status" -eq 0 ]
-  [ "$elapsed" -lt 2 ]
+  [ ! -e "$capture_file.answered" ]
 
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    [ -s "$capture_file" ] && break
-    sleep 0.1
-  done
+  echo >&"$release_fd"
+  read -r _ <&"$finished_fd"
   [ "$(captured_payload)" = '{"session_id":"exiting-session","hook_event_name":"SessionEnd"}' ]
 }
