@@ -29,6 +29,10 @@ def relative(root, path):
     return path.as_posix()
 
 
+def git(root, *args):
+    return subprocess.run(['git', *args], cwd=root, check=True, capture_output=True, text=True).stdout
+
+
 def mentions(root, names, needle):
     """Whether any of the named files under root contains needle."""
     for name in names:
@@ -74,8 +78,7 @@ def rank(coverage, churn, min_lines, limit):
 
 
 def churn_counts(repo, since):
-    log = subprocess.run(['git', 'log', f'--since={since}', '--no-renames', '--relative', '--name-only', '--format='],
-                         cwd=repo, check=True, capture_output=True, text=True).stdout
+    log = git(repo, 'log', f'--since={since}', '--no-renames', '--relative', '--name-only', '--format=')
     counts = {}
     for path in filter(None, log.splitlines()):
         counts[path] = counts.get(path, 0) + 1

@@ -11,11 +11,10 @@ import json
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from churn_rank import GENERATED, TEST, VENDORED, churn_counts, mentions, within  # noqa: E402
+from churn_rank import GENERATED, TEST, VENDORED, churn_counts, git, mentions, within  # noqa: E402
 
 KINDS = (
     ('relational', re.compile(r'\s(===|!==|==|!=|<=|>=|<|>)\s')),
@@ -103,11 +102,8 @@ def targets(root, coverage, churn, per_file, limit):
 
 def non_test_changes(root):
     """Changed or untracked files, relative to HEAD, that are not test files."""
-    def git(*args):
-        return subprocess.run(['git', *args], cwd=root, check=True, capture_output=True, text=True).stdout
-
-    paths = set(git('diff', '--name-only', '-z', 'HEAD').split('\0'))
-    paths |= set(git('ls-files', '--others', '--exclude-standard', '-z').split('\0'))
+    paths = set(git(root, 'diff', '--name-only', '-z', 'HEAD').split('\0'))
+    paths |= set(git(root, 'ls-files', '--others', '--exclude-standard', '-z').split('\0'))
     return sorted(path for path in paths if path and not TEST.search(path))
 
 
