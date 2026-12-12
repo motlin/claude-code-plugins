@@ -127,6 +127,24 @@ class NarrateChapter(unittest.TestCase):
             (2, 0, 32, 24000 * 2),
         )
 
+    def test_a_rerun_after_a_failed_request_bills_only_the_missing_chunk(self):
+        chapter = {'title': 'Chapter 1', 'text': 'one two\n\nthree four\n\nfive'}
+
+        def rate_limited(request):
+            if request['input'][0]['content'][0]['text'] == 'five':
+                raise RuntimeError('HTTP Error 429: Too Many Requests')
+            return self.synthesize(request)
+
+        with self.assertRaisesRegex(RuntimeError, 'HTTP Error 429'):
+            narrate.narrate_chapter(chapter, SETTINGS, self.parts, rate_limited, maximum_words=2)
+        first_run = sorted(self.requests)
+        self.requests.clear()
+        rerun = narrate.narrate_chapter(chapter, SETTINGS, self.parts, self.synthesize, maximum_words=2)
+        self.assertEqual(
+            (first_run, self.requests, rerun.output_tokens, len(rerun.frames)),
+            (['Chapter 1.\n\none two', 'three four'], ['five'], 32, 3 * 24000 * 2),
+        )
+
 
 class ChapterMarkers(unittest.TestCase):
     def test_markers_are_contiguous_in_milliseconds(self):
