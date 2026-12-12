@@ -5,6 +5,7 @@ import unittest
 SKILL = Path(__file__).resolve().parents[1] / 'skills/burn/SKILL.md'
 TRACKS = SKILL.parent / 'references/tracks'
 KEYS = {'name', 'applies', 'shard', 'invokes', 'evidence'}
+OPTIONAL = {'alone'}
 APPLIES = {'any', 'has-tests', 'has-coverage-tool', 'lacks-coverage-tool', 'has-mutation-tool', 'has-prompts',
            'has-memories', 'has-docs', 'has-dependencies', 'has-type-checker', 'has-template',
            'has-paid-services'}
@@ -34,7 +35,8 @@ class TrackFilesTest(unittest.TestCase):
         for path in sorted(TRACKS.glob('*.md')):
             with self.subTest(track=path.stem):
                 keys, body = parse(path)
-                self.assertEqual(set(keys), KEYS)
+                self.assertEqual(set(keys) - OPTIONAL, KEYS)
+                self.assertIn(keys.get('alone', 'true'), {'true'})
                 self.assertEqual(keys['name'], path.stem)
                 self.assertIn(keys['applies'], APPLIES)
                 self.assertIn(keys['shard'], SHARDS)
@@ -43,6 +45,10 @@ class TrackFilesTest(unittest.TestCase):
                 self.assertTrue(body)
                 if keys['applies'] != 'any':
                     self.assertIn(f"- `{keys['applies']}`:", SKILL.read_text())
+
+    def test_tracks_that_compare_full_test_runs_or_timings_run_alone(self):
+        alone = {path.stem for path in TRACKS.glob('*.md') if parse(path)[0].get('alone') == 'true'}
+        self.assertEqual(alone, {'build-warnings', 'test-speed'})
 
     def test_plugin_quality_runs_the_instruction_and_mod_skills_wherever_there_are_prompts(self):
         keys, body = parse(TRACKS / 'plugin-quality.md')

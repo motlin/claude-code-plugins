@@ -4,6 +4,7 @@ applies: has-tests
 shard: file-set
 invokes: "code:test-speed {paths}"
 evidence: "Before and after timings of the changed test files, measured the same way, plus the test count and coverage showing nothing was lost."
+alone: true
 ---
 
 Time the test files in the shard first, with the suite's own timing output or by running each file alone, and work only on the slowest. Run `code:test-speed` over them.

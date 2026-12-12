@@ -5,13 +5,14 @@ import {test} from "node:test";
 const SCRIPT = readFileSync(new URL("../scripts/burn-workflow.js", import.meta.url), "utf8");
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
-const run = (track, shard) => (
+const run = (track, shard, alone = false) => (
 {
 	track,
 	shard,
 	invokes: `${track} {level} {paths}`,
 	evidence: `EVIDENCE-RULE-${track}`,
 	instructions: `INSTRUCTIONS-${track}`,
+	alone,
 });
 
 const BASE_ARGS =
@@ -82,6 +83,7 @@ const passed = () => (
 {
 	passed: true,
 	output: "ok",
+	untracked: [],
 });
 
 const removed = (branchDeleted = false) => (
@@ -249,7 +251,7 @@ test("each run gets its branch, verify votes and a gate; kept worktrees are remo
 	);
 	assert.equal(
 		prompt(calls, "gate:code-review-src-a"),
-		"In /worktrees/repo-burn-2000-01-01-code-review-src-a, run `just test` once in the background, because it can outlast the foreground command time limit, and wait for it to exit, however long it takes. Report whether it passed only once it has exited; a run you stopped waiting for is not a result. Do not edit, fix, retry or commit anything.\n\n" +
+		"In /worktrees/repo-burn-2000-01-01-code-review-src-a, first run `git status --porcelain` and return every line it prints as untracked, so files left behind in the worktree are told apart from a test failure. Then run `just test` once in the background, because it can outlast the foreground command time limit, and wait for it to exit, however long it takes. Report whether it passed only once it has exited; a run you stopped waiting for is not a result. Do not edit, fix, retry, clean or commit anything.\n\n" +
 			TAIL,
 	);
 	assert.deepEqual(
@@ -329,6 +331,49 @@ test("the tier's run count holds, and the dropped runs are reported", async () =
 	);
 });
 
+test("a run whose track runs alone starts after every parallel run's gate, and alone runs go one at a time", async () =>
+{
+	const {result, calls} = await runWorkflow(
+		{
+			...BASE_ARGS,
+			runs: [
+				run("build-warnings", ".", true),
+				run("code-review", "src/a"),
+				run("test-speed", "src/t", true),
+				run("coverage", "src/a"),
+			],
+			tier:
+			{
+				runs: 4,
+				effort: "high",
+				votes: 1,
+			},
+		},
+		{},
+	);
+
+	const order = calls.map((c) => c.label).filter((l) => /^(track|gate):/.test(l));
+	assert.deepEqual(
+		new Set(order.slice(0, 4)),
+		new Set(["track:code-review-src-a", "track:coverage-src-a", "gate:code-review-src-a", "gate:coverage-src-a"]),
+	);
+	assert.deepEqual(order.slice(4), [
+		"track:build-warnings-repo",
+		"gate:build-warnings-repo",
+		"track:test-speed-src-t",
+		"gate:test-speed-src-t",
+	]);
+	assert.deepEqual(
+		result.outcomes.map((o) => o.branch),
+		[
+			"burn/2000-01-01/code-review-src-a",
+			"burn/2000-01-01/coverage-src-a",
+			"burn/2000-01-01/build-warnings-repo",
+			"burn/2000-01-01/test-speed-src-t",
+		],
+	);
+});
+
 test("an empty, refuted, gate-failed or dead run keeps its branch unless it has no commits, and is never re-run", async () =>
 {
 	const {result, calls} = await runWorkflow(
@@ -365,6 +410,7 @@ test("an empty, refuted, gate-failed or dead run keeps its branch unless it has 
 			{
 				passed: false,
 				output: "1 failed",
+				untracked: ["?? .vitest/json/output.json"],
 			}),
 			"cleanup:": (label) => removed(label === "cleanup:code-review-src-a" || label === "cleanup:coverage-src-b"),
 		},
@@ -391,7 +437,7 @@ test("an empty, refuted, gate-failed or dead run keeps its branch unless it has 
 				{
 					branch: "burn/2000-01-01/coverage-src-a",
 					status: "gate-failed",
-					reason: "1 failed",
+					reason: "1 failed; untracked files present: ?? .vitest/json/output.json",
 					branchDeleted: false,
 				},
 				{

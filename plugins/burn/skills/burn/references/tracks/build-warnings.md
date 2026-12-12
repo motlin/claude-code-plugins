@@ -4,6 +4,7 @@ applies: any
 shard: whole-repo
 invokes: "code:build-warnings {paths} unattended"
 evidence: "The build_warnings.py compare output for the same command before and after, showing the total fell, plus the passing build and tests."
+alone: true
 ---
 
 Run `code:build-warnings` unattended with the test command from preflight. The build always runs whole: one run of the command before any change gives the baseline report, and every fix is measured by rerunning exactly that command.
