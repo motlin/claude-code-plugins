@@ -6,7 +6,7 @@ TRACKS = Path(__file__).resolve().parents[1] / 'skills/burn/references/tracks'
 KEYS = {'name', 'applies', 'shard', 'invokes', 'evidence'}
 APPLIES = {'any', 'has-tests', 'has-coverage-tool', 'has-mutation-tool', 'has-prompts',
            'has-memories', 'has-docs', 'has-dependencies', 'has-type-checker', 'has-template',
-           'has-paid-services'}
+           'has-paid-services', 'has-dead-code-linter'}
 SHARDS = {'directory', 'file-set', 'whole-repo', 'skill'}
 
 
@@ -35,7 +35,7 @@ class TrackFilesTest(unittest.TestCase):
                 keys, body = parse(path)
                 self.assertEqual(set(keys), KEYS)
                 self.assertEqual(keys['name'], path.stem)
-                self.assertIn(keys['applies'], APPLIES)
+                self.assertIn(keys['applies'], APPLIES | {f'not {key}' for key in APPLIES - {'any'}})
                 self.assertIn(keys['shard'], SHARDS)
                 self.assertIn('{paths}', keys['invokes'])
                 self.assertTrue(keys['evidence'])
@@ -63,6 +63,14 @@ class TrackFilesTest(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, body)
         self.assertNotIn('task_add.py', body)
+
+    def test_dead_code_skips_repos_a_linter_gates_and_turns_one_on_before_sweeping(self):
+        keys, body = parse(TRACKS / 'dead-code.md')
+        self.assertEqual(keys['applies'], 'not has-dead-code-linter')
+        self.assertEqual(keys['shard'], 'whole-repo')
+        for phrase in ('knip', 'vulture', 'deadcode', 'clippy', 'test command', 'code:dead-code'):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, body)
 
 
 if __name__ == '__main__':

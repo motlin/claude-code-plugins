@@ -46,7 +46,7 @@ Find the test command, in this order: git-test config (`git config --get-regexp 
 
 ### Decide which tracks apply
 
-Each track file under `references/tracks/` declares an `applies` key: `any`, or a detection key. Detect:
+Each track file under `references/tracks/` declares an `applies` key: `any`, a detection key, or `not` and a detection key. Detect:
 
 - `has-tests`: a test command was found and the repo contains test files.
 - `has-coverage-tool`: c8 or `--coverage` support in Jest or Vitest, coverage.py or pytest-cov, Go's `-coverprofile`, `cargo tarpaulin`, or JaCoCo.
@@ -57,9 +57,10 @@ Each track file under `references/tracks/` declares an `applies` key: `any`, or 
 - `has-dependencies`: the repository declares dependencies in its own manifest, such as `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `pom.xml`, a Gradle build or `mise.toml`.
 - `has-type-checker`: the repository is type-checked, by `tsconfig.json`, mypy or pyright config, or a statically typed language such as Java, Kotlin, Go or Rust.
 - `has-paid-services`: the repository deploys to a metered host or database, judging by config such as `wrangler.toml` or `wrangler.jsonc` for Cloudflare, `render.yaml` for Render, or `firebase.json` with a `database` entry or `database.rules.json` for Firebase Realtime Database, and similar config for other paid hosts.
+- `has-dead-code-linter`: a dead-code linter such as fallow, knip, ts-prune, vulture, Go's `deadcode`, `cargo udeps` or clippy with `dead_code` denied runs in the test or precommit command and fails it on findings.
 - `has-template`: a sibling repository with a `.claude/commands/sync-template.md` lists this repository in its `.llm/projects.yaml`, by `own`, `forks` or `nested`, or by `scan` without a `skip`; or this repository is itself such a template.
 
-A track applies when its key is detected, then `tracks` and `skipTracks` narrow the set. In Codex, the code-review and memory tracks never apply, because `/code-review` and auto-memory are Claude Code features. The duplication track also needs the `goal-sloc` skill, which this marketplace does not ship: skip it when `goal-sloc` is not among the available skills.
+A track applies when its key is detected, or for a `not` key when it is not, then `tracks` and `skipTracks` narrow the set. In Codex, the code-review and memory tracks never apply, because `/code-review` and auto-memory are Claude Code features. The duplication track also needs the `goal-sloc` skill, which this marketplace does not ship: skip it when `goal-sloc` is not among the available skills.
 
 ### Read the ledger
 
