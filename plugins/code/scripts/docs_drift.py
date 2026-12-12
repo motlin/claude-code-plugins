@@ -94,22 +94,28 @@ def bases(doc):
     return found
 
 
-def ignored(root, path):
-    if path == '.git' or path.startswith('.git/'):
-        return True
-    return subprocess.run(['git', 'check-ignore', '-q', path], cwd=root, capture_output=True).returncode == 0
+def candidates(entry):
+    return [(posixpath.normpath(posixpath.join(base, entry['claim'])), base) for base in bases(entry['doc'])]
 
 
-def check_path(root, doc, claim, moves):
-    """None when the path exists or is gitignored, else the claim's status and replacement."""
-    target = claim.split('#', 1)[0]
-    candidates = [(posixpath.normpath(posixpath.join(base, target)), base) for base in bases(doc)]
-    if any((Path(root) / path).exists() or ignored(root, path) for path, _ in candidates):
+def ignored(root, paths):
+    """The gitignored paths, from one check-ignore that skips the paths outside the tree or past a symlink or
+    submodule, since git aborts the whole call on any of those."""
+    asked = [path for path in paths if path.split('/', 1)[0] not in ('', '..') and not any(
+        Path(root, up).is_symlink() or Path(root, up, '.git').exists() for up in list(Path(path).parents)[:-1])]
+    out = subprocess.run(['git', 'check-ignore', '--stdin', '-z'], cwd=root, input='\0'.join(asked),
+                         capture_output=True, text=True).stdout if asked else ''
+    return set(out.split('\0')) | {path for path in paths if path == '.git' or path.startswith('.git/')}
+
+
+def check_path(root, entry, moves, ignore):
+    """None when the path exists or is gitignored, else the entry with its status and replacement."""
+    if any((Path(root) / path).exists() or path in ignore for path, _ in candidates(entry)):
         return None
-    for path, base in candidates:
+    for path, base in candidates(entry):
         if path in moves and (Path(root) / moves[path]).exists():
-            return {'status': 'renamed', 'replacement': posixpath.relpath(moves[path], base or '.')}
-    return {'status': 'contradicted'}
+            return entry | {'status': 'renamed', 'replacement': posixpath.relpath(moves[path], base or '.')}
+    return entry | {'status': 'contradicted'}
 
 
 def just_recipes(root):
@@ -171,8 +177,7 @@ def claims(root, doc_paths):
                        if re.search(r'[./]', target) and not re.match(r'^(\w+:|#)', target)]
             targets += [span for span in spans if PATHLIKE.match(span)]
             for target in targets:
-                if result := check_path(root, doc, target, moves):
-                    add(doc, number, 'path', target.split('#', 1)[0], result)
+                add(doc, number, 'path', target.split('#', 1)[0], {})
             for name in [name for text in code for name in JUST.findall(text)]:
                 used_recipes.add(name)
                 if recipes is not None and name not in recipes:
@@ -194,7 +199,10 @@ def claims(root, doc_paths):
             add(None, None, 'undocumented', f'just {name}', {'status': 'check'})
     for name in sorted((scripts or set()) - used_scripts):
         add(None, None, 'undocumented', f'npm run {name}', {'status': 'check'})
-    return found
+    paths = [path for entry in found if entry['kind'] == 'path' for path, _ in candidates(entry)]
+    ignore = ignored(root, [path for path in paths if not (Path(root) / path).exists()])
+    checked = (check_path(root, entry, moves, ignore) if entry['kind'] == 'path' else entry for entry in found)
+    return [entry for entry in checked if entry]
 
 
 def main(argv=None):

@@ -101,6 +101,20 @@ class ClaimsTest(unittest.TestCase):
                          'Write `.llm/fake/ledger.json`, never `.git/index.lock`; see [the page](URL).\n',
         }, 'README.md'), [])
 
+    def test_paths_git_rejects_are_contradicted_without_hiding_ignored_paths(self):
+        with tempfile.TemporaryDirectory() as root:
+            git(root, 'init', '-q')
+            write(root, {
+                '.gitignore': '.llm/\n', 'real/kept.md': '', 'module/.git': 'gitdir: elsewhere\n',
+                'README.md': '[a](../outside.md) [b](/abs/x.md) [c](linked/x.md) [d](module/x.md) [e](.llm/x.md)\n',
+            })
+            Path(root, 'linked').symlink_to('real')
+            git(root, 'update-index', '--add', '--cacheinfo', f'160000,{"1" * 40},module')
+            self.assertEqual(docs_drift.claims(root, ['README.md']), [
+                {'doc': 'README.md', 'line': 1, 'kind': 'path', 'claim': claim, 'status': 'contradicted'}
+                for claim in ['../outside.md', '/abs/x.md', 'linked/x.md', 'module/x.md']
+            ])
+
     def test_recipes_and_scripts_are_checked_both_ways(self):
         self.assertEqual(self.claims({
             'README.md': 'Run `just test`, `just deploy`, `npm run build` and `npm run lint`.\n'
