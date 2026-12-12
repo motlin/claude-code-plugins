@@ -14,7 +14,7 @@ Every commit message is a single line: no body, no bullet list, no extra paragra
 - Starts with a present-tense verb (Add, Fix, Replace, Remove, Update, …)
 - Is 60-120 characters
 - Ends with a period
-- Avoids praise adjectives (comprehensive, robust, essential, best practices)
+- Says what changed in plain, factual words rather than judging the change
 
 A task description or prompt is intent, not the message. Distill a long or multi-line prompt to one line; never copy it verbatim. This applies to new commits and to rewording existing ones with `git history reword`.
 
