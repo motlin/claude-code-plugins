@@ -143,6 +143,9 @@ async function runWorkflow(args, responders)
 	};
 }
 
+const NO_ASK =
+	"The user is away until the run ends: ask them nothing, and decide anything you would have asked about yourself.";
+
 const labels = (calls, prefix) => calls.filter((c) => c.label.startsWith(prefix)).map((c) => c.label);
 const prompt = (calls, label) => calls.find((c) => c.label === label).prompt;
 
@@ -170,10 +173,15 @@ test("each run gets its branch, verify votes and a gate; kept worktrees are remo
 		},
 	);
 
-	assert.deepEqual(labels(calls, "after-kept:"), ["after-kept:code-review-src-a"]);
-	assert.match(
-		prompt(calls, "after-kept:code-review-src-a"),
-		/burn\/2000-01-01\/code-review-src-a in \/repo passed verification and the test gate[\s\S]*- delete ~\/memory\/a\.md/,
+	assert.deepEqual(
+		calls.filter((c) => c.label.startsWith("after-kept:")).map((c) => [c.label, c.prompt]),
+		[
+			[
+				"after-kept:code-review-src-a",
+				"The burn branch burn/2000-01-01/code-review-src-a in /repo passed verification and the test gate. Carry out these steps its track deferred until now, then report which you completed. Do not touch the branch or /repo.\n- delete ~/memory/a.md\n\n" +
+					NO_ASK,
+			],
+		],
 	);
 
 	assert.deepEqual(
@@ -209,12 +217,32 @@ test("each run gets its branch, verify votes and a gate; kept worktrees are remo
 		prompt(calls, "track:code-review-src-a"),
 		/worktree add \/worktrees\/repo-burn-2000-01-01-code-review-src-a -b burn\/2000-01-01\/code-review-src-a abc123`\. If that command fails, stop: change nothing, create no other worktree, and return committed: false\./,
 	);
-	assert.match(prompt(calls, "gate:code-review-src-a"), /run `just test` once in the background/);
-	assert.match(prompt(calls, "gate:code-review-src-a"), /wait for it to exit, however long it takes/);
-	const cleanups = calls.filter((c) => c.label.startsWith("cleanup:"));
-	assert.deepEqual(cleanups.length, 3);
-	cleanups.forEach((c) => assert.doesNotMatch(c.prompt, /--force|branch -[dD]/));
-	calls.forEach((c) => assert.match(c.prompt, /The user is away until the run ends: ask them nothing/, c.label));
+	assert.equal(
+		prompt(calls, "gate:code-review-src-a"),
+		"In /worktrees/repo-burn-2000-01-01-code-review-src-a, run `just test` once in the background, because it can outlast the foreground command time limit, and wait for it to exit, however long it takes. Report whether it passed only once it has exited; a run you stopped waiting for is not a result. Do not edit, fix, retry or commit anything.\n\n" +
+			NO_ASK,
+	);
+	assert.deepEqual(
+		calls.filter((c) => c.label.startsWith("cleanup:")).map((c) => [c.label, c.prompt]),
+		[
+			[
+				"cleanup:code-review-src-a",
+				"If /worktrees/repo-burn-2000-01-01-code-review-src-a exists, run `git -C /repo worktree remove /worktrees/repo-burn-2000-01-01-code-review-src-a` with no other flags. If git refuses, leave the worktree as it is and return worktreeRemoved: false.\n\nKeep the branch burn/2000-01-01/code-review-src-a and return branchDeleted: false.\n\n" +
+					NO_ASK,
+			],
+			[
+				"cleanup:code-review-src-b",
+				"If /worktrees/repo-burn-2000-01-01-code-review-src-b exists, run `git -C /repo worktree remove /worktrees/repo-burn-2000-01-01-code-review-src-b` with no other flags. If git refuses, leave the worktree as it is and return worktreeRemoved: false.\n\nKeep the branch burn/2000-01-01/code-review-src-b and return branchDeleted: false.\n\n" +
+					NO_ASK,
+			],
+			[
+				"cleanup:coverage-src-a",
+				"If /worktrees/repo-burn-2000-01-01-coverage-src-a exists, run `git -C /repo worktree remove /worktrees/repo-burn-2000-01-01-coverage-src-a` with no other flags. If git refuses, leave the worktree as it is and return worktreeRemoved: false.\n\nKeep the branch burn/2000-01-01/coverage-src-a and return branchDeleted: false.\n\n" +
+					NO_ASK,
+			],
+		],
+	);
+	calls.forEach((c) => assert.equal(c.prompt.slice(-NO_ASK.length - 2), `\n\n${NO_ASK}`, c.label));
 	assert.deepEqual(
 		[...new Set(phases)].filter((p) => !meta.phases.some((m) => m.title === p)),
 		[],
@@ -237,7 +265,26 @@ test("the tier's run count holds, and the dropped runs are reported", async () =
 	);
 
 	assert.deepEqual(labels(calls, "track:"), ["track:code-review-src-a", "track:code-review-src-b"]);
-	assert.deepEqual(result.notLaunched, ["coverage-src-a"]);
+	assert.deepEqual(
+		result,
+		{
+			ranked: ["ranked-by-agent"],
+			report: "/repo/.llm/burn/2000-01-01/REPORT.md",
+			outcomes: [
+				{
+					branch: "burn/2000-01-01/code-review-src-a",
+					status: "kept",
+					tested: true,
+				},
+				{
+					branch: "burn/2000-01-01/code-review-src-b",
+					status: "kept",
+					tested: true,
+				},
+			],
+			notLaunched: ["coverage-src-a"],
+		},
+	);
 });
 
 test("an empty, refuted, gate-failed or dead run keeps its branch unless it has no commits, and is never re-run", async () =>
@@ -281,46 +328,74 @@ test("an empty, refuted, gate-failed or dead run keeps its branch unless it has 
 		},
 	);
 
-	assert.deepEqual(result.outcomes, [
+	assert.deepEqual(
+		result,
 		{
-			branch: "burn/2000-01-01/code-review-src-a",
-			status: "empty",
-			reason: "nothing worth committing",
-			branchDeleted: true,
+			ranked: ["ranked-by-agent"],
+			report: "/repo/.llm/burn/2000-01-01/REPORT.md",
+			outcomes: [
+				{
+					branch: "burn/2000-01-01/code-review-src-a",
+					status: "empty",
+					reason: "nothing worth committing",
+					branchDeleted: true,
+				},
+				{
+					branch: "burn/2000-01-01/code-review-src-b",
+					status: "refuted",
+					reason: "wrong",
+					branchDeleted: false,
+				},
+				{
+					branch: "burn/2000-01-01/coverage-src-a",
+					status: "gate-failed",
+					reason: "1 failed",
+					branchDeleted: false,
+				},
+				{
+					branch: "burn/2000-01-01/coverage-src-b",
+					status: "failed",
+					reason: "the track agent died",
+					branchDeleted: true,
+				},
+			],
+			notLaunched: [],
 		},
-		{
-			branch: "burn/2000-01-01/code-review-src-b",
-			status: "refuted",
-			reason: "wrong",
-			branchDeleted: false,
-		},
-		{
-			branch: "burn/2000-01-01/coverage-src-a",
-			status: "gate-failed",
-			reason: "1 failed",
-			branchDeleted: false,
-		},
-		{
-			branch: "burn/2000-01-01/coverage-src-b",
-			status: "failed",
-			reason: "the track agent died",
-			branchDeleted: true,
-		},
+	);
+	assert.deepEqual(labels(calls, "track:"), [
+		"track:code-review-src-a",
+		"track:code-review-src-b",
+		"track:coverage-src-a",
+		"track:coverage-src-b",
 	]);
-	assert.deepEqual(labels(calls, "track:").length, 4);
-	const cleanups = calls.filter((c) => c.label.startsWith("cleanup:"));
-	assert.deepEqual(cleanups.map((c) => c.label).sort(), [
-		"cleanup:code-review-src-a",
-		"cleanup:code-review-src-b",
-		"cleanup:coverage-src-a",
-		"cleanup:coverage-src-b",
-	]);
-	cleanups.forEach((c) =>
-	{
-		assert.doesNotMatch(c.prompt, /--force|branch -D/);
-		assert.match(c.prompt, /rev-list --count abc123\.\.burn\/2000-01-01\/[a-z-]+`/);
-		assert.match(c.prompt, /git -C \/repo branch -d burn\/2000-01-01\/[a-z-]+`/);
-	});
+	assert.deepEqual(
+		calls
+			.filter((c) => c.label.startsWith("cleanup:"))
+			.map((c) => [c.label, c.prompt])
+			.sort(([a], [b]) => a.localeCompare(b)),
+		[
+			[
+				"cleanup:code-review-src-a",
+				"If /worktrees/repo-burn-2000-01-01-code-review-src-a exists, run `git -C /repo worktree remove /worktrees/repo-burn-2000-01-01-code-review-src-a` with no other flags. If git refuses, leave the worktree as it is and return worktreeRemoved: false.\n\nThen, if the branch burn/2000-01-01/code-review-src-a exists and `git -C /repo rev-list --count abc123..burn/2000-01-01/code-review-src-a` prints 0, delete it with `git -C /repo branch -d burn/2000-01-01/code-review-src-a`. Otherwise keep it. Never delete a branch that has commits, and return whether you deleted it as branchDeleted.\n\n" +
+					NO_ASK,
+			],
+			[
+				"cleanup:code-review-src-b",
+				"If /worktrees/repo-burn-2000-01-01-code-review-src-b exists, run `git -C /repo worktree remove /worktrees/repo-burn-2000-01-01-code-review-src-b` with no other flags. If git refuses, leave the worktree as it is and return worktreeRemoved: false.\n\nThen, if the branch burn/2000-01-01/code-review-src-b exists and `git -C /repo rev-list --count abc123..burn/2000-01-01/code-review-src-b` prints 0, delete it with `git -C /repo branch -d burn/2000-01-01/code-review-src-b`. Otherwise keep it. Never delete a branch that has commits, and return whether you deleted it as branchDeleted.\n\n" +
+					NO_ASK,
+			],
+			[
+				"cleanup:coverage-src-a",
+				"If /worktrees/repo-burn-2000-01-01-coverage-src-a exists, run `git -C /repo worktree remove /worktrees/repo-burn-2000-01-01-coverage-src-a` with no other flags. If git refuses, leave the worktree as it is and return worktreeRemoved: false.\n\nThen, if the branch burn/2000-01-01/coverage-src-a exists and `git -C /repo rev-list --count abc123..burn/2000-01-01/coverage-src-a` prints 0, delete it with `git -C /repo branch -d burn/2000-01-01/coverage-src-a`. Otherwise keep it. Never delete a branch that has commits, and return whether you deleted it as branchDeleted.\n\n" +
+					NO_ASK,
+			],
+			[
+				"cleanup:coverage-src-b",
+				"If /worktrees/repo-burn-2000-01-01-coverage-src-b exists, run `git -C /repo worktree remove /worktrees/repo-burn-2000-01-01-coverage-src-b` with no other flags. If git refuses, leave the worktree as it is and return worktreeRemoved: false.\n\nThen, if the branch burn/2000-01-01/coverage-src-b exists and `git -C /repo rev-list --count abc123..burn/2000-01-01/coverage-src-b` prints 0, delete it with `git -C /repo branch -d burn/2000-01-01/coverage-src-b`. Otherwise keep it. Never delete a branch that has commits, and return whether you deleted it as branchDeleted.\n\n" +
+					NO_ASK,
+			],
+		],
+	);
 	assert.deepEqual(labels(calls, "gate:"), ["gate:coverage-src-a"]);
 	assert.deepEqual(labels(calls, "after-kept:"), []);
 });
@@ -342,21 +417,29 @@ test("a worktree git refuses to remove stays and is reported as unfinished", asy
 		},
 	);
 
-	assert.deepEqual(result.outcomes, [
+	assert.deepEqual(
+		result,
 		{
-			branch: "burn/2000-01-01/code-review-src-a",
-			status: "empty",
-			reason: "nothing worth committing",
-			branchDeleted: false,
-			unfinishedWorktree: "/worktrees/repo-burn-2000-01-01-code-review-src-a",
+			ranked: ["ranked-by-agent"],
+			report: "/repo/.llm/burn/2000-01-01/REPORT.md",
+			outcomes: [
+				{
+					branch: "burn/2000-01-01/code-review-src-a",
+					status: "empty",
+					reason: "nothing worth committing",
+					branchDeleted: false,
+					unfinishedWorktree: "/worktrees/repo-burn-2000-01-01-code-review-src-a",
+				},
+				{
+					branch: "burn/2000-01-01/coverage-src-a",
+					status: "kept",
+					tested: true,
+					unfinishedWorktree: "/worktrees/repo-burn-2000-01-01-coverage-src-a",
+				},
+			],
+			notLaunched: [],
 		},
-		{
-			branch: "burn/2000-01-01/coverage-src-a",
-			status: "kept",
-			tested: true,
-			unfinishedWorktree: "/worktrees/repo-burn-2000-01-01-coverage-src-a",
-		},
-	]);
+	);
 	assert.match(
 		prompt(calls, "rank-and-report"),
 		/"unfinishedWorktree": "\/worktrees\/repo-burn-2000-01-01-code-review-src-a"/,
@@ -375,14 +458,22 @@ test("a dead verifier counts as refuting", async () =>
 		},
 	);
 
-	assert.deepEqual(result.outcomes, [
+	assert.deepEqual(
+		result,
 		{
-			branch: "burn/2000-01-01/code-review-src-a",
-			status: "refuted",
-			reason: "no verifier upheld it",
-			branchDeleted: false,
+			ranked: ["ranked-by-agent"],
+			report: "/repo/.llm/burn/2000-01-01/REPORT.md",
+			outcomes: [
+				{
+					branch: "burn/2000-01-01/code-review-src-a",
+					status: "refuted",
+					reason: "no verifier upheld it",
+					branchDeleted: false,
+				},
+			],
+			notLaunched: [],
 		},
-	]);
+	);
 });
 
 test("without a test command there is no gate and kept branches are untested", async () =>
@@ -397,13 +488,21 @@ test("without a test command there is no gate and kept branches are untested", a
 	);
 
 	assert.deepEqual(labels(calls, "gate:"), []);
-	assert.deepEqual(result.outcomes, [
+	assert.deepEqual(
+		result,
 		{
-			branch: "burn/2000-01-01/code-review-src-a",
-			status: "kept",
-			tested: false,
+			ranked: ["ranked-by-agent"],
+			report: "/repo/.llm/burn/2000-01-01/REPORT.md",
+			outcomes: [
+				{
+					branch: "burn/2000-01-01/code-review-src-a",
+					status: "kept",
+					tested: false,
+				},
+			],
+			notLaunched: [],
 		},
-	]);
+	);
 });
 
 test("with git-test configured the gate runs it across the branch's commits", async () =>
@@ -449,13 +548,51 @@ test("design questions are built once each as idea branches, deduplicated across
 		},
 	);
 
-	assert.deepEqual(labels(calls, "idea:"), ["idea:fix-parse", "idea:fix-kept"]);
+	assert.deepEqual(
+		calls.filter((c) => c.label.startsWith("idea:")).map((c) => [c.label, c.effort]),
+		[
+			["idea:fix-parse", "high"],
+			["idea:fix-kept", "high"],
+		],
+	);
 	assert.match(
 		prompt(calls, "idea:fix-parse"),
 		/worktree add \/worktrees\/repo-burn-2000-01-01-idea-fix-parse -b burn\/2000-01-01\/idea-fix-parse abc123`/,
 	);
 	assert.match(prompt(calls, "idea:fix-parse"), /details parse/);
-	assert.deepEqual(calls.find((c) => c.label === "idea:fix-parse").effort, "high");
+	assert.deepEqual(
+		result,
+		{
+			ranked: ["ranked-by-agent"],
+			report: "/repo/.llm/burn/2000-01-01/REPORT.md",
+			outcomes: [
+				{
+					branch: "burn/2000-01-01/code-review-src-a",
+					status: "empty",
+					reason: "nothing worth committing",
+					branchDeleted: false,
+				},
+				{
+					branch: "burn/2000-01-01/code-review-src-b",
+					status: "kept",
+					tested: true,
+				},
+				{
+					branch: "burn/2000-01-01/idea-fix-parse",
+					status: "kept",
+					tested: true,
+					recommend: "keep",
+				},
+				{
+					branch: "burn/2000-01-01/idea-fix-kept",
+					status: "kept",
+					tested: true,
+					recommend: "keep",
+				},
+			],
+			notLaunched: [],
+		},
+	);
 	const report = prompt(calls, "rank-and-report");
 	assert.doesNotMatch(report, /"symbol": "gone"/);
 	assert.doesNotMatch(report, /merge|todo\.md/);
@@ -486,32 +623,44 @@ test("every design question is built, with no cap; a self-dropped idea keeps its
 	assert.deepEqual(labels(calls, "gate:idea-"), ["gate:idea-fix-b", "gate:idea-fix-c"]);
 	assert.match(prompt(calls, "verify:idea-fix-b:1"), /recommends keeping it/);
 	assert.match(prompt(calls, "verify:idea-fix-b:1"), /RATIONALE-keep/);
-	assert.deepEqual(result.outcomes, [
+	assert.deepEqual(
+		result,
 		{
-			branch: "burn/2000-01-01/code-review-src-a",
-			status: "kept",
-			tested: true,
+			ranked: ["ranked-by-agent"],
+			report: "/repo/.llm/burn/2000-01-01/REPORT.md",
+			outcomes: [
+				{
+					branch: "burn/2000-01-01/code-review-src-a",
+					status: "kept",
+					tested: true,
+				},
+				{
+					branch: "burn/2000-01-01/idea-fix-a",
+					status: "idea-dropped",
+					reason: "RATIONALE-drop",
+					branchDeleted: false,
+				},
+				{
+					branch: "burn/2000-01-01/idea-fix-b",
+					status: "kept",
+					tested: true,
+					recommend: "keep",
+				},
+				{
+					branch: "burn/2000-01-01/idea-fix-c",
+					status: "kept",
+					tested: true,
+					recommend: "keep",
+				},
+			],
+			notLaunched: [],
 		},
-		{
-			branch: "burn/2000-01-01/idea-fix-a",
-			status: "idea-dropped",
-			reason: "RATIONALE-drop",
-			branchDeleted: false,
-		},
-		{
-			branch: "burn/2000-01-01/idea-fix-b",
-			status: "kept",
-			tested: true,
-			recommend: "keep",
-		},
-		{
-			branch: "burn/2000-01-01/idea-fix-c",
-			status: "kept",
-			tested: true,
-			recommend: "keep",
-		},
-	]);
-	assert.match(prompt(calls, "cleanup:idea-fix-a"), /Keep the branch burn\/2000-01-01\/idea-fix-a/);
+	);
+	assert.equal(
+		prompt(calls, "cleanup:idea-fix-a"),
+		"If /worktrees/repo-burn-2000-01-01-idea-fix-a exists, run `git -C /repo worktree remove /worktrees/repo-burn-2000-01-01-idea-fix-a` with no other flags. If git refuses, leave the worktree as it is and return worktreeRemoved: false.\n\nKeep the branch burn/2000-01-01/idea-fix-a and return branchDeleted: false.\n\n" +
+			NO_ASK,
+	);
 });
 
 test("a report agent that does not return the REPORT.md path leaves the report null", async () =>
@@ -528,13 +677,28 @@ test("a report agent that does not return the REPORT.md path leaves the report n
 	);
 
 	assert.deepEqual(
-		{
-			ranked: result.ranked,
-			report: result.report,
-		},
+		result,
 		{
 			ranked: ["ranked-by-agent"],
 			report: null,
+			outcomes: [
+				{
+					branch: "burn/2000-01-01/code-review-src-a",
+					status: "kept",
+					tested: true,
+				},
+				{
+					branch: "burn/2000-01-01/code-review-src-b",
+					status: "kept",
+					tested: true,
+				},
+				{
+					branch: "burn/2000-01-01/coverage-src-a",
+					status: "kept",
+					tested: true,
+				},
+			],
+			notLaunched: [],
 		},
 	);
 });
@@ -565,7 +729,14 @@ test("track prompts carry the track's invocation, instructions and evidence rule
 
 	const p = prompt(calls, "track:coverage-src-a");
 	assert.match(p, /Invoke: coverage high src\/a, unattended/);
-	assert.deepEqual(calls.find((c) => c.label === "track:coverage-src-a").effort, "high");
+	assert.deepEqual(
+		calls.filter((c) => c.label.startsWith("track:")).map((c) => [c.label, c.effort]),
+		[
+			["track:code-review-src-a", "high"],
+			["track:code-review-src-b", "high"],
+			["track:coverage-src-a", "high"],
+		],
+	);
 	assert.match(p, /INSTRUCTIONS-coverage/);
 	assert.match(p, /Evidence rule: EVIDENCE-RULE-coverage/);
 	assert.match(p, /Fix every problem whose fix needs no decision/);
