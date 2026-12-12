@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from churn_rank import GENERATED, TEST, VENDORED, churn_counts, mentions  # noqa: E402
+from churn_rank import GENERATED, TEST, VENDORED, churn_counts, mentions, within  # noqa: E402
 
 KINDS = (
     ('relational', re.compile(r'\s(===|!==|==|!=|<=|>=|<|>)\s')),
@@ -121,17 +121,15 @@ def main(argv=None):
     pick.add_argument('--since', default='1.year')
     pick.add_argument('--per-file', type=int, default=7)
     pick.add_argument('--limit', type=int, default=10)
-    pick.add_argument('--paths', nargs='*', default=[], help='Only rank files under these directories')
+    pick.add_argument('--paths', nargs='*', default=[], help='Only rank these files and files under these directories')
     commands.add_parser('changed', help='List changed files that are not tests; exit 1 if any')
     args = parser.parse_args(argv)
 
     if args.command == 'detect':
         print(json.dumps(detect(args.root), indent=2))
     elif args.command == 'targets':
-        coverage = json.loads(Path(args.coverage).read_text())
-        if args.paths:
-            prefixes = tuple(path.rstrip('/') + '/' for path in args.paths)
-            coverage = {path: entry for path, entry in coverage.items() if path.startswith(prefixes)}
+        coverage = {path: entry for path, entry in json.loads(Path(args.coverage).read_text()).items()
+                    if within(path, args.paths)}
         churn = churn_counts(args.root, args.since)
         print(json.dumps(targets(args.root, coverage, churn, args.per_file, args.limit), indent=2))
     else:
