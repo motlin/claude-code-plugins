@@ -90,9 +90,10 @@ class ParseTest(unittest.TestCase):
             write(root, files)
             return coverage_baseline.parse(fmt, sorted(Path(root).glob(report)), root)
 
-    def test_parses_lcov_with_absolute_paths_and_partial_branches(self):
+    def test_parses_lcov_with_absolute_paths_and_partial_branches_and_drops_sources_outside_the_root(self):
         lcov = ('SF:{root}/src/a.js\nDA:1,1\nDA:2,0\nDA:3,4\nBRDA:3,0,0,1\nBRDA:3,0,1,0\n'
-                'end_of_record\nSF:src/b.js\nDA:1,0\nend_of_record\n')
+                'end_of_record\nSF:src/b.js\nDA:1,0\nend_of_record\n'
+                'SF:{root}/../dependency/c.js\nDA:1,1\nBRDA:1,0,0,0\nend_of_record\n')
         with tempfile.TemporaryDirectory() as root:
             write(root, {'coverage/lcov.info': lcov.format(root=Path(root).resolve())})
             parsed = coverage_baseline.parse('lcov', [Path(root) / 'coverage/lcov.info'], root)
