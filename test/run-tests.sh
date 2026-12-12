@@ -2,9 +2,13 @@
 
 set -Eeuo pipefail
 
-export GIT_CONFIG_COUNT=1
-export GIT_CONFIG_KEY_0=core.fsmonitor
-export GIT_CONFIG_VALUE_0=false
+# Cut every git process the suites start off from the user's global and system
+# config. A global config can register commit hooks that run on every test
+# commit, start an fsmonitor daemon per test repository, and set defaults such
+# as init.defaultBranch or diff.renames that change what git reports. Tests
+# that commit set their own identity.
+export GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_NOSYSTEM=1
 
 script_dir="$(command cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
