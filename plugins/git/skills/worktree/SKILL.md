@@ -1,6 +1,6 @@
 ---
 name: worktree
-description: Create a git worktree in a peer directory using the plugin worktree script. Use when the user asks for a new worktree or a branch checked out beside the repo.
+description: Create a git worktree in a peer directory using the plugin worktree script. Use when the user asks for a new worktree or a branch checked out beside the repo, or when a task starts in a working tree that already has unrelated uncommitted changes.
 ---
 
 # Worktree
@@ -9,6 +9,10 @@ Resolve `<plugin-root>` before running plugin scripts:
 
 - In Claude Code, use `${CLAUDE_PLUGIN_ROOT}`.
 - In Codex, use the plugin root that contains this `skills/worktree/SKILL.md` file.
+
+## Isolate Work From a Dirty Tree
+
+When `git status` shows unrelated uncommitted changes before a task starts, do the task in a new worktree instead of editing in place and staging around them. A file that mixes both, such as a shared `settings.json` or a lockfile, would otherwise be committed with foreign hunks.
 
 ## Create the Worktree
 
