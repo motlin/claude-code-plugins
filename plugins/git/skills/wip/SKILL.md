@@ -1,13 +1,10 @@
 ---
 name: wip
 description: >-
-    Run on /wip or for a whole-repository cleanup spanning multiple worktrees and branches. Trigger
-    when the request combines operations such as removing stale worktrees, rebasing all branches,
-    retesting, and pushing, including "clean up my worktrees and branches", "rebase all my branches
-    and get them tested and pushed", or "settle my WIP". The workflow gates destructive and
-    outward-facing actions, never uses --force, and handles worktree, rebase, and test edge cases.
-    Defer to single-operation git skills when the user targets one specific branch or worktree.
-    Wraps git:clean-worktrees and build:test-all.
+    Run on /wip or for a whole-repository cleanup spanning multiple worktrees and branches: removing
+    stale worktrees, rebasing every branch, retesting, and pushing, as in "clean up my worktrees and
+    branches" or "settle my WIP". Defer to single-operation git skills when the user targets one
+    branch or worktree. Wraps git:clean-worktrees and build:test-all.
 ---
 
 # /wip — work-in-progress cleanup pipeline
