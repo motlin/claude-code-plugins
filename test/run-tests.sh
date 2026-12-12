@@ -19,6 +19,7 @@ mise exec -- bats "$script_dir/hooks"/*.bats
 mise exec -- bats "$script_dir/scripts"/*.bats
 mise exec -- python3 -m unittest discover -s "$script_dir/../plugins/code/tests"
 mise exec -- python3 -m unittest discover -s "$script_dir/../plugins/inline-review/tests"
+mise exec -- python3 -m unittest discover -s "$script_dir/../plugins/markdown-tasks/tests"
 
 # The walkthrough suite needs the renderer runtime (Pygments and Astro), which
 # setup.py installs at the repository-relative path test_build.py reads.

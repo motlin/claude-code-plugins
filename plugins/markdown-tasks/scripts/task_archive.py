@@ -50,9 +50,13 @@ def archive_task_file(filename):
         sys.exit(1)
 
 
-if __name__ == "__main__":
+def main():
     if len(sys.argv) != 2:
         print("Usage: task_archive.py <filename>", file=sys.stderr)
         sys.exit(1)
 
     archive_task_file(sys.argv[1])
+
+
+if __name__ == "__main__":
+    main()

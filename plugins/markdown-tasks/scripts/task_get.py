@@ -70,7 +70,7 @@ def print_tasks(filename, args):
         print(join_sections([block_text(block) for block in blocks]), end="")
 
 
-if __name__ == "__main__":
+def main():
     parser = TaskArgumentParser(
         description="Print incomplete [ ] tasks; the first one by default"
     )
@@ -99,3 +99,7 @@ if __name__ == "__main__":
         print_tasks(args.filename, args)
     except Exception as e:
         fail(e)
+
+
+if __name__ == "__main__":
+    main()

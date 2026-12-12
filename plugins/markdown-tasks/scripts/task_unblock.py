@@ -86,7 +86,7 @@ def unblock_tasks(llm_dir, dry_run):
     print(f"Total: {describe_blocked(total)} recovered into {todo_path}")
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(
         description="Move blocked [!] tasks out of archived task lists and back into todo.md"
     )
@@ -109,3 +109,7 @@ if __name__ == "__main__":
     except Exception as exception:
         print(f"Error: {exception}", file=sys.stderr)
         sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -156,7 +156,7 @@ def mark_task(filename, marker, reason, index, title):
     print("".join(trim_trailing_blanks([lines[position]] + context)), end="")
 
 
-if __name__ == "__main__":
+def main():
     parser = TaskArgumentParser(
         description="Mark the first incomplete task, or a chosen one, with a marker character"
     )
@@ -204,3 +204,7 @@ if __name__ == "__main__":
         mark_task(args.filename, args.marker, reason, args.index, args.title)
     except Exception as e:
         fail(e)
+
+
+if __name__ == "__main__":
+    main()
