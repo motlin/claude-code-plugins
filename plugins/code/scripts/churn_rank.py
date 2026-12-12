@@ -34,13 +34,15 @@ def within(path, scopes):
     return not scopes or path in scopes or path.startswith(tuple(scope.rstrip('/') + '/' for scope in scopes))
 
 
+def excluded(path):
+    """Why path is not first-party source: vendored, generated or test file, else None."""
+    return next((reason for reason, pattern in (('vendored', VENDORED), ('generated', GENERATED), ('test file', TEST))
+                 if pattern.search(path)), None)
+
+
 def skip_reason(path, entry, churn, min_lines):
-    if VENDORED.search(path):
-        return 'vendored'
-    if GENERATED.search(path):
-        return 'generated'
-    if TEST.search(path):
-        return 'test file'
+    if reason := excluded(path):
+        return reason
     if entry['lines'] < min_lines:
         return 'trivial'
     if entry['covered'] >= entry['lines']:
