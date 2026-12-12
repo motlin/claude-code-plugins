@@ -64,7 +64,7 @@ Afterward, `git for-each-ref refs/heads/ --no-contains origin/main` should be em
 
 Rebasing invalidates prior test results, so every rebased branch needs a retest. Re-`git fetch` first.
 
-Run `build:test-all` (per branch: `git test run <FLAGS> origin/main..BRANCH`) in a dedicated worktree, since git-test checks out each commit. See `references/pipeline.md` for the worktree and env setup and the flaky-retest rule.
+Run `build:test-all` (per branch: `git test run <FLAGS> origin/main..BRANCH`) in a dedicated worktree, since git-test checks out each commit. See `references/pipeline.md` for the worktree and env setup and how test failures are handled.
 
 ## Phase 4 — Push Only
 

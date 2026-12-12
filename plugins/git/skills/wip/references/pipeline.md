@@ -40,13 +40,11 @@ git-test checks out each commit in the working tree, so give it a worktree to ch
 
 git-test caches results in `refs/notes/tests/<config>` keyed by tree, so reruns are cheap across worktrees.
 
-## Flaky-retest rule (Phase 3)
+## Test failures (Phase 3)
 
-A single transient failure is not a real failure. Integration tests that boot a server can fail with `java.net.SocketException: Connection reset` or similar. Before reporting a failure:
+Every failure goes to the `build:test-all` fix subagent. When it looks transient, such as `java.net.SocketException: Connection reset` from an integration test that boots a server, the subagent finds and fixes the cause (port collision, startup race, shared state) instead of re-running the test.
 
-- Force-retest that commit: `git test run --force --tests <config> origin/main..<branch>`.
-- If an interrupted test left the worktree dirty (e.g. a file-match test deleted an expected output), `git -C <wt> reset --hard` and re-detach on origin/main first. git-test refuses to run with unstaged changes.
-- Only a reproducible failure goes to the `build:test-all` fix subagent.
+If an interrupted test left the worktree dirty (e.g. a file-match test deleted an expected output), `git -C <wt> reset --hard` and re-detach on origin/main before the next run. git-test refuses to run with unstaged changes.
 
 ## Moving targets
 
