@@ -15,6 +15,10 @@ Never number steps (`## Step 1:`, `## Step 2:`). LLMs reorder steps during edits
 
 When steps must be run in sequence, say so, without numbering.
 
+## Write natural imperatives, not parsing steps
+
+LLMs read text; they don't parse it. Write "If the task includes a Branch: line, switch to that branch", not "Parse the task output for a Branch: field".
+
 ## Use one term per concept
 
 Pick one name for each thing and each action, and reuse it everywhere in the file. When "the task", "the item", and "the entry" all appear, the reader cannot tell whether they are one thing or three.
