@@ -11,7 +11,6 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import time
 import urllib.error
 import urllib.request
 import wave
@@ -20,8 +19,7 @@ ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 DEFAULT_MODEL = 'gemini-3.8-flash-tts'
 SAMPLE_RATE = 24000
 BYTES_PER_SECOND = SAMPLE_RATE * 2
-RETRYABLE_STATUSES = (429, 500, 503)
-ATTEMPTS = 4
+WORKERS = 4
 MAXIMUM_WORDS = 700
 VOICES = {
     'Zephyr': 'Bright', 'Puck': 'Upbeat', 'Charon': 'Informative', 'Kore': 'Firm', 'Fenrir': 'Excitable',
@@ -84,14 +82,22 @@ def read_audio(response):
 def synthesize(request):
     body = json.dumps(request).encode()
     headers = {'Content-Type': 'application/json', 'x-goog-api-key': os.environ['GEMINI_API_KEY']}
-    for attempt in range(1, ATTEMPTS + 1):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(ENDPOINT, body, headers), timeout=600) as reply:
-                return json.load(reply)
-        except urllib.error.HTTPError as error:
-            if error.code not in RETRYABLE_STATUSES or attempt == ATTEMPTS:
-                raise RuntimeError(f'{error}: {error.read().decode()}') from error
-            time.sleep(15 * attempt)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(ENDPOINT, body, headers), timeout=600) as reply:
+            return json.load(reply)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f'{error}: {error.read().decode()}') from error
+
+
+def synthesize_cached(settings, text, parts_directory, synthesize):
+    """Frames and billed (input, output) tokens; a cached part bills nothing, so a rerun resumes."""
+    key = hashlib.sha256(json.dumps([*settings, text]).encode()).hexdigest()[:16]
+    part = parts_directory / f'{key}.pcm'
+    if part.exists():
+        return part.read_bytes(), 0, 0
+    frames, usage = read_audio(synthesize(build_request(settings, text)))
+    part.write_bytes(frames)
+    return frames, usage['total_input_tokens'], usage['total_output_tokens']
 
 
 def narrate_chapter(chapter, settings, parts_directory, synthesize, maximum_words=MAXIMUM_WORDS):
@@ -100,17 +106,8 @@ def narrate_chapter(chapter, settings, parts_directory, synthesize, maximum_word
     chunks[0] = f"{chapter['title']}.\n\n{chunks[0]}"
     parts_directory.mkdir(parents=True, exist_ok=True)
 
-    def narrate_chunk(text):
-        key = hashlib.sha256(json.dumps([*settings, text]).encode()).hexdigest()[:16]
-        part = parts_directory / f'{key}.pcm'
-        if part.exists():
-            return part.read_bytes(), 0, 0
-        frames, usage = read_audio(synthesize(build_request(settings, text)))
-        part.write_bytes(frames)
-        return frames, usage['total_input_tokens'], usage['total_output_tokens']
-
-    with ThreadPoolExecutor(4) as executor:
-        results = list(executor.map(narrate_chunk, chunks))
+    with ThreadPoolExecutor(WORKERS) as executor:
+        results = list(executor.map(lambda text: synthesize_cached(settings, text, parts_directory, synthesize), chunks))
     return ChapterAudio(
         b''.join(frames for frames, _, _ in results),
         sum(input_tokens for _, input_tokens, _ in results),
@@ -173,15 +170,16 @@ def narrate_book(arguments):
 def sample_voices(arguments):
     text = arguments.text_file.read_text()
     output = arguments.output_directory
-    output.mkdir(parents=True, exist_ok=True)
+    (output / 'parts').mkdir(parents=True, exist_ok=True)
     suffix = '' if arguments.style is None else '-' + re.sub(r'[^a-z0-9]+', '-', arguments.style.lower()).strip('-')
 
     def sample(voice):
-        frames, usage = read_audio(synthesize(build_request(Settings(arguments.model, voice, arguments.style), text)))
+        settings = Settings(arguments.model, voice, arguments.style)
+        frames, _, output_tokens = synthesize_cached(settings, text, output / 'parts', synthesize)
         encode(frames, output / f'{voice}{suffix}.mp3', '-b:a', '96k')
-        return usage['total_output_tokens']
+        return output_tokens
 
-    with ThreadPoolExecutor(6) as executor:
+    with ThreadPoolExecutor(WORKERS) as executor:
         output_tokens = sum(executor.map(sample, arguments.voices or VOICES))
     rows = ''.join(
         f'<p><b>{html.escape(path.stem)}</b> {VOICES[path.stem.split("-")[0]]}<br>'
