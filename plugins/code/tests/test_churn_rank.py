@@ -4,9 +4,10 @@ import importlib.util
 import io
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
+
+from git_repo import git, init, write
 
 PLUGIN = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('churn_rank', PLUGIN / 'scripts/churn_rank.py')
@@ -60,18 +61,14 @@ class RankTest(unittest.TestCase):
 class ChurnTest(unittest.TestCase):
     def test_counts_commits_touching_each_file(self):
         with tempfile.TemporaryDirectory() as root:
-            def git(*args):
-                subprocess.run(['git', '-c', 'user.name=Example', '-c', 'user.email=dev@example.com', *args],
-                               cwd=root, check=True, capture_output=True)
-
-            git('init', '--quiet')
+            init(root)
             for text in ('one', 'two'):
                 Path(root, 'a.py').write_text(text)
-                git('add', '.')
-                git('commit', '--quiet', '--message', text)
+                git(root, 'add', '.')
+                git(root, 'commit', '--quiet', '--message', text)
             Path(root, 'b.py').write_text('three')
-            git('add', '.')
-            git('commit', '--quiet', '--message', 'three')
+            git(root, 'add', '.')
+            git(root, 'commit', '--quiet', '--message', 'three')
 
             self.assertEqual(churn_rank.churn_counts(root, '1.year'), {'a.py': 2, 'b.py': 1})
 
@@ -79,14 +76,10 @@ class ChurnTest(unittest.TestCase):
 class MainTest(unittest.TestCase):
     def test_paths_limit_the_ranking_to_files_under_those_directories(self):
         with tempfile.TemporaryDirectory() as root:
-            subprocess.run(['git', 'init', '--quiet'], cwd=root, check=True)
-            for name in ('src/a.py', 'lib/b.py'):
-                Path(root, name).parent.mkdir(exist_ok=True)
-                Path(root, name).write_text('one')
-            subprocess.run(['git', '-c', 'user.name=Example', '-c', 'user.email=dev@example.com', 'add', '.'],
-                           cwd=root, check=True)
-            subprocess.run(['git', '-c', 'user.name=Example', '-c', 'user.email=dev@example.com',
-                            'commit', '--quiet', '--message', 'one'], cwd=root, check=True)
+            init(root)
+            write(root, {'src/a.py': 'one', 'lib/b.py': 'one'})
+            git(root, 'add', '.')
+            git(root, 'commit', '--quiet', '--message', 'one')
             Path(root, 'coverage.json').write_text(json.dumps({'src/a.py': entry(10, 5), 'lib/b.py': entry(10, 0)}))
             out = io.StringIO()
             with contextlib.redirect_stdout(out):

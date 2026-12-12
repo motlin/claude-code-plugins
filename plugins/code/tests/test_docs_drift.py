@@ -4,26 +4,15 @@ import importlib.util
 import io
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
+
+from git_repo import git, init, write
 
 PLUGIN = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('docs_drift', PLUGIN / 'scripts/docs_drift.py')
 docs_drift = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(docs_drift)
-
-
-def write(root, files):
-    for name, text in files.items():
-        path = Path(root) / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-
-
-def git(root, *args):
-    subprocess.run(['git', '-c', 'user.name=Example', '-c', 'user.email=dev@example.com', *args],
-                   cwd=root, check=True, capture_output=True)
 
 
 def commit(root, message):
@@ -51,7 +40,7 @@ class DocsTest(unittest.TestCase):
                 'README.md': 'See `src/fake.py`.\n', 'CLAUDE.md': 'See `src/other.py`.\n',
                 'src/fake.py': '', 'src/other.py': '',
             })
-            git(root, 'init', '-q')
+            init(root)
             commit(root, 'base')
             write(root, {'src/fake.py': 'changed = True\n'})
             commit(root, 'change')
@@ -61,7 +50,7 @@ class DocsTest(unittest.TestCase):
 class ClaimsTest(unittest.TestCase):
     def claims(self, files, doc, history=()):
         with tempfile.TemporaryDirectory() as root:
-            git(root, 'init', '-q')
+            init(root)
             for step in history:
                 for name, text in step.items():
                     if text is None:
@@ -147,7 +136,7 @@ class ClaimsTest(unittest.TestCase):
 class MainTest(unittest.TestCase):
     def test_strict_exits_1_while_a_renamed_path_remains(self):
         with tempfile.TemporaryDirectory() as root:
-            git(root, 'init', '-q')
+            init(root)
             write(root, {'docs/old.md': 'guide\n'})
             commit(root, 'base')
             git(root, 'mv', 'docs/old.md', 'docs/new.md')

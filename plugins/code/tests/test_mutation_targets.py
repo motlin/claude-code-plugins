@@ -4,26 +4,15 @@ import importlib.util
 import io
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
+
+from git_repo import git, init, write
 
 PLUGIN = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('mutation_targets', PLUGIN / 'scripts/mutation_targets.py')
 mutation_targets = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mutation_targets)
-
-
-def write(root, files):
-    for name, text in files.items():
-        path = Path(root) / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-
-
-def git(root, *args):
-    subprocess.run(['git', '-c', 'user.name=Example', '-c', 'user.email=dev@example.com', *args],
-                   cwd=root, check=True, capture_output=True)
 
 
 class DetectTest(unittest.TestCase):
@@ -115,7 +104,7 @@ class ChangedTest(unittest.TestCase):
     def test_lists_changed_files_that_are_not_tests(self):
         with tempfile.TemporaryDirectory() as root:
             write(root, {'src/a.py': 'one\n', 'tests/test_a.py': 'one\n'})
-            git(root, 'init', '--quiet')
+            init(root)
             git(root, 'add', '.')
             git(root, 'commit', '--quiet', '--message', 'one')
             write(root, {'tests/test_a.py': 'two\n', 'tests/test_b.py': 'new\n'})
@@ -142,7 +131,7 @@ class MainTest(unittest.TestCase):
             write(root, {'src/hot.py': 'def f(a):\n    return a > 1\n', 'src/flat.py': 'x = 1\ny = 2\n',
                          'src/vendor/lib.py': 'return a > 1\n', 'src/dist/app.py': 'return a > 1\n',
                          'lib/other.py': 'return a > 1\n'})
-            git(root, 'init', '--quiet')
+            init(root)
             git(root, 'add', '.')
             git(root, 'commit', '--quiet', '--message', 'one')
             write(root, {'coverage.json': json.dumps({path: covered for path in (
@@ -163,7 +152,7 @@ class MainTest(unittest.TestCase):
     def test_changed_exits_1_while_a_non_test_file_differs_from_head(self):
         with tempfile.TemporaryDirectory() as root:
             write(root, {'src/a.py': 'one\n'})
-            git(root, 'init', '--quiet')
+            init(root)
             git(root, 'add', '.')
             git(root, 'commit', '--quiet', '--message', 'one')
             clean = self.main('--root', root, 'changed')

@@ -4,26 +4,15 @@ import importlib.util
 import io
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
+
+from git_repo import git, init, write
 
 PLUGIN = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('dead_code', PLUGIN / 'scripts/dead_code.py')
 dead_code = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dead_code)
-
-
-def write(root, files):
-    for name, text in files.items():
-        path = Path(root) / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-
-
-def git(root, *args):
-    subprocess.run(['git', '-c', 'user.name=Example', '-c', 'user.email=dev@example.com', *args],
-                   cwd=root, check=True, capture_output=True)
 
 
 class DetectTest(unittest.TestCase):
@@ -68,7 +57,7 @@ class RefsTest(unittest.TestCase):
     def refs(self, files, symbol, definition):
         with tempfile.TemporaryDirectory() as root:
             write(root, files)
-            git(root, 'init', '-q')
+            init(root)
             git(root, 'add', '.')
             return dead_code.refs(root, symbol, definition)
 
@@ -108,7 +97,7 @@ class MainTest(unittest.TestCase):
     def test_detect_and_refs_print_their_results(self):
         with tempfile.TemporaryDirectory() as root:
             write(root, {'knip.json': '{}', 'src/fake.py': 'def fake_helper():\n    return 1\n'})
-            git(root, 'init', '-q')
+            init(root)
             git(root, 'add', '.')
             detected = self.main('--root', root, 'detect')
             found = self.main('--root', root, 'refs', 'fake_helper', '--definition', 'src/fake.py:1')
