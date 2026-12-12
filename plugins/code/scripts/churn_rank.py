@@ -16,6 +16,19 @@ GENERATED = re.compile(r'(^|/)(generated|gen|dist|build|target)/|_pb2\.py$|\.pb\
 TEST = re.compile(r'(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*$|_test\.\w+$|\.(test|spec)\.\w+$|Tests?\.\w+$')
 
 
+def relative(root, path):
+    """path relative to root in POSIX form when it lies under root, otherwise path unchanged; '' stays ''."""
+    if not path:
+        return ''
+    path = Path(path)
+    if path.is_absolute():
+        try:
+            return path.resolve().relative_to(Path(root).resolve()).as_posix()
+        except ValueError:
+            pass
+    return path.as_posix()
+
+
 def skip_reason(path, entry, churn, min_lines):
     if VENDORED.search(path):
         return 'vendored'
