@@ -1,24 +1,31 @@
 #!/usr/bin/env bats
 
+# Builds the stub and the repository once; each test gets its own copy.
+setup_file() {
+    local repository="$BATS_FILE_TMPDIR/repository"
+    mkdir -p "$BATS_FILE_TMPDIR/bin"
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$BATS_FILE_TMPDIR/bin/mise"
+    chmod +x "$BATS_FILE_TMPDIR/bin/mise"
+
+    git init --quiet --initial-branch=main "$repository"
+    git -C "$repository" config user.name "Alice Example"
+    git -C "$repository" config user.email "alice@example.com"
+    git -C "$repository" -c core.hooksPath=/dev/null commit --quiet --allow-empty --message "Add base."
+    git -C "$repository" update-ref refs/remotes/origin/main HEAD
+}
+
 setup() {
     PROJECT_ROOT="$(command cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     REPOSITORY="$BATS_TEST_TMPDIR/repository"
     WORKTREE="$BATS_TEST_TMPDIR/repository-feature"
     EXPECTED="$BATS_TEST_TMPDIR/expected"
-    mkdir -p "$EXPECTED" "$BATS_TEST_TMPDIR/bin"
-    printf '#!/usr/bin/env bash\nexit 0\n' >"$BATS_TEST_TMPDIR/bin/mise"
-    chmod +x "$BATS_TEST_TMPDIR/bin/mise"
-
-    git init --quiet --initial-branch=main "$REPOSITORY"
-    git -C "$REPOSITORY" config user.name "Alice Example"
-    git -C "$REPOSITORY" config user.email "alice@example.com"
-    git -C "$REPOSITORY" -c core.hooksPath=/dev/null commit --quiet --allow-empty --message "Add base."
-    git -C "$REPOSITORY" update-ref refs/remotes/origin/main HEAD
+    mkdir -p "$EXPECTED"
+    cp -R "$BATS_FILE_TMPDIR/repository" "$REPOSITORY"
 }
 
 create_worktree() {
     # shellcheck disable=SC2016
-    run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" UPSTREAM_REMOTE=origin UPSTREAM_BRANCH=main \
+    run env PATH="$BATS_FILE_TMPDIR/bin:$PATH" UPSTREAM_REMOTE=origin UPSTREAM_BRANCH=main \
         bash -c 'command cd "$1"
             exec "$2" feature' bash "$REPOSITORY" "$PROJECT_ROOT/plugins/git/scripts/worktree.sh"
     [ "$status" -eq 0 ]

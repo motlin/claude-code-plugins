@@ -1,22 +1,28 @@
 #!/usr/bin/env bats
 
+# Builds the repository once; each test gets its own copy.
+setup_file() {
+    local repository="$BATS_FILE_TMPDIR/repository"
+    git init --quiet --initial-branch=main "$repository"
+    git -C "$repository" config user.name "Alice Example"
+    git -C "$repository" config user.email "alice@example.com"
+
+    printf 'base\n' >"$repository/base.txt"
+    git -C "$repository" add base.txt
+    git -C "$repository" commit --quiet --message "Add base."
+    base_commit="$(git -C "$repository" rev-parse HEAD)"
+    export base_commit
+
+    printf 'upstream\n' >"$repository/base.txt"
+    git -C "$repository" commit --quiet --all --message "Change base upstream."
+    git -C "$repository" update-ref refs/remotes/origin/main HEAD
+}
+
 setup() {
     PROJECT_ROOT="$(command cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     SCRIPTS="$PROJECT_ROOT/plugins/git/scripts"
     REPOSITORY="$BATS_TEST_TMPDIR/repository"
-
-    git init --quiet --initial-branch=main "$REPOSITORY"
-    git -C "$REPOSITORY" config user.name "Alice Example"
-    git -C "$REPOSITORY" config user.email "alice@example.com"
-
-    printf 'base\n' >"$REPOSITORY/base.txt"
-    git -C "$REPOSITORY" add base.txt
-    git -C "$REPOSITORY" commit --quiet --message "Add base."
-    base_commit="$(git -C "$REPOSITORY" rev-parse HEAD)"
-
-    printf 'upstream\n' >"$REPOSITORY/base.txt"
-    git -C "$REPOSITORY" commit --quiet --all --message "Change base upstream."
-    git -C "$REPOSITORY" update-ref refs/remotes/origin/main HEAD
+    cp -R "$BATS_FILE_TMPDIR/repository" "$REPOSITORY"
 }
 
 # Commits FILE with CONTENT on a new BRANCH that starts at START.

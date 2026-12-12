@@ -2,6 +2,9 @@
 
 setup() {
     PROJECT_ROOT="$(command cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+}
+
+@test "rebase does not open the sequence editor" {
     REPOSITORY="$BATS_TEST_TMPDIR/repository"
     SEQUENCE_EDITOR="$BATS_TEST_TMPDIR/sequence-editor"
 
@@ -27,9 +30,7 @@ setup() {
 
     printf '#!/usr/bin/env bash\nexit 99\n' >"$SEQUENCE_EDITOR"
     chmod +x "$SEQUENCE_EDITOR"
-}
 
-@test "rebase does not open the sequence editor" {
     # shellcheck disable=SC2016
     run env OFFLINE=true UPSTREAM_REMOTE=origin UPSTREAM_BRANCH=main \
         GIT_SEQUENCE_EDITOR="$SEQUENCE_EDITOR" \

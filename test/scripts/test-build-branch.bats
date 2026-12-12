@@ -1,22 +1,16 @@
 #!/usr/bin/env bats
 
-setup() {
-    PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+# Builds the stubs and the repository once; each test gets its own copy.
+setup_file() {
     export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-    export UPSTREAM_REMOTE=origin UPSTREAM_BRANCH=main GIT_TESTS=example
-    export TEST_LOG="$BATS_TEST_TMPDIR/test-arguments"
-    export HOOK_LOG="$BATS_TEST_TMPDIR/hook-arguments"
-    export FORMAT_MARKER="$BATS_TEST_TMPDIR/formatted"
-    export HOOK_MODE=pass HOOK_EXIT=0 TEST_EXIT=0
-    REPOSITORY="$BATS_TEST_TMPDIR/repository"
-    mkdir -p "$BATS_TEST_TMPDIR/bin"
-    export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
-    cat >"$BATS_TEST_TMPDIR/bin/git-test" <<'SCRIPT'
+    export PATH="$BATS_FILE_TMPDIR/bin:$PATH"
+    mkdir -p "$BATS_FILE_TMPDIR/bin"
+    cat >"$BATS_FILE_TMPDIR/bin/git-test" <<'SCRIPT'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >"$TEST_LOG"
 exit "${TEST_EXIT:-0}"
 SCRIPT
-    cat >"$BATS_TEST_TMPDIR/bin/uv" <<'SCRIPT'
+    cat >"$BATS_FILE_TMPDIR/bin/uv" <<'SCRIPT'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >"$HOOK_LOG"
 if [ "${HOOK_MODE:-pass}" = format ] && [ ! -f "$FORMAT_MARKER" ]; then
@@ -26,9 +20,9 @@ if [ "${HOOK_MODE:-pass}" = format ] && [ ! -f "$FORMAT_MARKER" ]; then
 fi
 exit "${HOOK_EXIT:-0}"
 SCRIPT
-    chmod +x "$BATS_TEST_TMPDIR/bin/"*
-    git init --quiet --initial-branch=main "$REPOSITORY"
-    cd "$REPOSITORY" || return
+    chmod +x "$BATS_FILE_TMPDIR/bin/"*
+    git init --quiet --initial-branch=main "$BATS_FILE_TMPDIR/repository"
+    cd "$BATS_FILE_TMPDIR/repository" || return
     git config user.name 'Alice Example'
     git config user.email alice@example.com
     printf 'JUSTFILE_BRANCH\n' >.gitignore
@@ -45,6 +39,18 @@ SCRIPT
     FAILING=$(git rev-parse HEAD)
     git branch other "$FAILING"
     printf 'feature\n' >JUSTFILE_BRANCH
+    export BASE FAILING
+}
+
+setup() {
+    PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+    export UPSTREAM_REMOTE=origin UPSTREAM_BRANCH=main GIT_TESTS=example
+    export TEST_LOG="$BATS_TEST_TMPDIR/test-arguments"
+    export HOOK_LOG="$BATS_TEST_TMPDIR/hook-arguments"
+    export FORMAT_MARKER="$BATS_TEST_TMPDIR/formatted"
+    export HOOK_MODE=pass HOOK_EXIT=0 TEST_EXIT=0
+    cp -R "$BATS_FILE_TMPDIR/repository" "$BATS_TEST_TMPDIR/repository"
+    cd "$BATS_TEST_TMPDIR/repository" || return
 }
 
 run_branch() {
