@@ -215,6 +215,9 @@ test("each run gets its branch, verify votes and a gate; kept worktrees are remo
 	assert.deepEqual(cleanups.length, 3);
 	cleanups.forEach((c) => assert.doesNotMatch(c.prompt, /--force|branch -[dD]/));
 	calls.forEach((c) => assert.match(c.prompt, /The user is away until the run ends: ask them nothing/, c.label));
+	calls.forEach((c) =>
+		assert.match(c.prompt, /Never run `git stash`: refs\/stash is shared by every worktree/, c.label),
+	);
 	assert.deepEqual(
 		[...new Set(phases)].filter((p) => !meta.phases.some((m) => m.title === p)),
 		[],
