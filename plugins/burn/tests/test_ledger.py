@@ -50,16 +50,15 @@ class FingerprintTest(unittest.TestCase):
         first = ledger.fingerprint(finding('src/a.py', 'parse', title='Fix parse on line 10'))
         second = ledger.fingerprint(finding('src/a.py', 'parse', title='Fix parse on line 42'))
 
-        self.assertEqual(first, second)
-        self.assertEqual(first, ledger.fingerprint(finding('src/a.py', 'parse')))
-        self.assertRegex(first, r'^[0-9a-f]{12}$')
+        self.assertEqual([first, second, ledger.fingerprint(finding('src/a.py', 'parse'))],
+                         ['8a17c62552e0'] * 3)
 
     def test_differs_by_track_path_and_symbol(self):
-        base = ledger.fingerprint(finding('src/a.py', 'parse'))
+        fingerprints = [ledger.fingerprint(f) for f in (
+            finding('src/a.py', 'parse'), finding('src/a.py', 'parse', track='coverage'),
+            finding('src/b.py', 'parse'), finding('src/a.py', 'render'))]
 
-        self.assertNotEqual(base, ledger.fingerprint(finding('src/a.py', 'parse', track='coverage')))
-        self.assertNotEqual(base, ledger.fingerprint(finding('src/b.py', 'parse')))
-        self.assertNotEqual(base, ledger.fingerprint(finding('src/a.py', 'render')))
+        self.assertEqual(fingerprints, ['8a17c62552e0', 'cc77219b72a2', 'c2e27528986f', 'f5378e10b043'])
 
 
 class SyncTodoTest(unittest.TestCase):
@@ -73,10 +72,13 @@ class SyncTodoTest(unittest.TestCase):
 
         ledger.sync_todo(state, todo)
 
-        statuses = {key: entry['status'] for key, entry in state['findings'].items()}
-        self.assertEqual(statuses, {ledger.fingerprint(deleted): 'dismissed',
-                                    ledger.fingerprint(checked): 'done',
-                                    ledger.fingerprint(still_open): 'queued'})
+        self.assertEqual(state, {'coverage': {}, 'findings': {
+            ledger.fingerprint(deleted): {'track': 'code-review', 'path': 'src/a.py', 'symbol': 'a',
+                                          'status': 'dismissed'},
+            ledger.fingerprint(checked): {'track': 'code-review', 'path': 'src/b.py', 'symbol': 'b',
+                                          'status': 'done'},
+            ledger.fingerprint(still_open): {'track': 'code-review', 'path': 'src/c.py', 'symbol': 'c',
+                                             'status': 'queued'}}})
 
     def test_blocked_task_stays_queued_and_settled_findings_never_change(self):
         state = ledger.empty()
@@ -88,8 +90,11 @@ class SyncTodoTest(unittest.TestCase):
 
         ledger.sync_todo(state, todo)
 
-        self.assertEqual(state['findings'][ledger.fingerprint(blocked)]['status'], 'queued')
-        self.assertEqual(state['findings'][ledger.fingerprint(dismissed)]['status'], 'dismissed')
+        self.assertEqual(state, {'coverage': {}, 'findings': {
+            ledger.fingerprint(blocked): {'track': 'code-review', 'path': 'src/a.py', 'symbol': 'a',
+                                          'status': 'queued'},
+            ledger.fingerprint(dismissed): {'track': 'code-review', 'path': 'src/b.py', 'symbol': 'b',
+                                            'status': 'dismissed'}}})
 
 
 class LoadSaveTest(unittest.TestCase):
