@@ -20,18 +20,16 @@ local_marketplace_sources() {
 }
 
 # Marketplace validation does not resolve source paths, so each one is validated
-# directly. A source pointing at a missing directory fails here.
+# directly. A source pointing at a missing directory fails here. Each run waits
+# mostly on CLI startup, so they run in parallel.
 @test "claude plugin validate --strict passes for every marketplace source" {
-  failed=()
-  while IFS= read -r source; do
-    if ! claude plugin validate --strict "$PROJECT_ROOT/${source#./}" >/dev/null 2>&1; then
-      failed+=("$source")
-    fi
-  done < <(local_marketplace_sources)
+  # shellcheck disable=SC2016
+  failed="$(local_marketplace_sources | xargs -P 8 -I{} sh -c \
+    'claude plugin validate --strict "$1/${2#./}" >/dev/null 2>&1 || printf "  %s\n" "$2"' \
+    _ "$PROJECT_ROOT" {})"
 
-  if [ "${#failed[@]}" -ne 0 ]; then
-    printf 'failed marketplace sources:\n'
-    printf '  %s\n' "${failed[@]}"
+  if [ -n "$failed" ]; then
+    printf 'failed marketplace sources:\n%s\n' "$failed"
     return 1
   fi
 }
