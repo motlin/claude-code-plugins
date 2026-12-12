@@ -25,6 +25,11 @@ def mentions(root, names, needle):
     return False
 
 
+def within(path, scopes):
+    """Whether path is one of scopes or lies under one of them; with no scopes, every path is."""
+    return not scopes or path in scopes or path.startswith(tuple(scope.rstrip('/') + '/' for scope in scopes))
+
+
 def skip_reason(path, entry, churn, min_lines):
     if VENDORED.search(path):
         return 'vendored'
@@ -71,13 +76,11 @@ def main(argv=None):
     parser.add_argument('--since', default='1.year')
     parser.add_argument('--min-lines', type=int, default=5)
     parser.add_argument('--limit', type=int, default=10)
-    parser.add_argument('--paths', nargs='*', default=[], help='Only rank files under these directories')
+    parser.add_argument('--paths', nargs='*', default=[], help='Only rank these files and files under these directories')
     args = parser.parse_args(argv)
 
-    coverage = json.loads(Path(args.coverage).read_text())
-    if args.paths:
-        prefixes = tuple(path.rstrip('/') + '/' for path in args.paths)
-        coverage = {path: entry for path, entry in coverage.items() if path.startswith(prefixes)}
+    coverage = {path: entry for path, entry in json.loads(Path(args.coverage).read_text()).items()
+                if within(path, args.paths)}
     print(json.dumps(rank(coverage, churn_counts(args.root, args.since), args.min_lines, args.limit), indent=2))
 
 
