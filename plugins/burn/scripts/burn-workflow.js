@@ -52,7 +52,11 @@ const DISMISSED = A.dismissed || [];
 // would leave the run idle until they return.
 const NO_ASK =
 	"The user is away until the run ends: ask them nothing, and decide anything you would have asked about yourself.";
-const ask = (prompt, opts) => agent(`${prompt}\n\n${NO_ASK}`, opts);
+// Agents run side by side in worktrees of one repository, and a stash popped
+// in one worktree applies whatever another agent stashed in its own.
+const NO_STASH =
+	"Never run `git stash`: refs/stash is shared by every worktree of the repository, so another agent's pop would take your changes. To set work aside, make a WIP commit on a branch you own, or write `git diff` to a file in your scratchpad.";
+const ask = (prompt, opts) => agent(`${prompt}\n\n${NO_ASK}\n\n${NO_STASH}`, opts);
 
 const FINDING =
 {
