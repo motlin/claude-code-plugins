@@ -15,8 +15,16 @@ script_dir="$(command cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # `mise exec` rather than a bare `bats`: mise-action puts only the shims
 # directory on PATH, and npm-backend tools have no shim there, so a bare `bats`
 # resolves under local shell activation but not in GitHub Actions.
-mise exec -- bats "$script_dir/hooks"/*.bats
-mise exec -- bats "$script_dir/scripts"/*.bats
+#
+# One bats run over both directories, so every file shares one job pool. Most of
+# the suite's wall time is spent waiting on spawned processes, so it runs one job
+# per CPU, across files and within them. Bats needs a parallel binary for that;
+# rush is pinned in mise.toml because GNU parallel has no mise backend.
+mise exec -- bats \
+    --jobs "$(getconf _NPROCESSORS_ONLN)" \
+    --parallel-binary-name rush \
+    "$script_dir/hooks"/*.bats \
+    "$script_dir/scripts"/*.bats
 mise exec -- python3 -m unittest discover -s "$script_dir/../plugins/code/tests"
 mise exec -- python3 -m unittest discover -s "$script_dir/../plugins/inline-review/tests"
 mise exec -- python3 -m unittest discover -s "$script_dir/../plugins/markdown-tasks/tests"

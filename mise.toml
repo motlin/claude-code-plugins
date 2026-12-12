@@ -11,6 +11,7 @@ shellcheck = "0.11.0"
 shfmt = "3.13.1"
 "npm:oxfmt-next-line" = { version = "0.75.0", allow_low_downloads = true }
 bats = "1.13.0"
+rush = "0.11.1"
 ripgrep = "15.2.0"
 "npm:markdownlint-cli2" = "0.23.3"
 "pipx:skills-ref" = "0.1.1"
