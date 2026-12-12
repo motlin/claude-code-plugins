@@ -55,6 +55,10 @@ make_source_repo() {
   echo "local-only" >"$repo/secret.local"
 }
 
+owner_ids() {
+  stat -c '%u:%g' "$1" 2>/dev/null || stat -f '%u:%g' "$1"
+}
+
 isolated_home() {
   local base_ref="$1"
   local home="$BATS_TEST_TMPDIR/home"
@@ -102,7 +106,9 @@ isolated_home() {
   run --separate-stderr env HOME="$home" "$(hook_script)" <<<"$input"
 
   [ "$status" -eq 0 ]
-  [ "$(cat "$source/.claude/worktrees/feature-x/secret.local")" = "local-only" ]
+  copied="$source/.claude/worktrees/feature-x/secret.local"
+  [ "$(cat "$copied")" = "local-only" ]
+  [ "$(owner_ids "$copied")" = "$(owner_ids "$source/secret.local")" ]
 }
 
 @test "worktree-setup reuses an existing branch with the worktree name" {

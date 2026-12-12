@@ -62,8 +62,11 @@ fi
 
 echo "Copying gitignored files from $source_dir to $worktree_dir" >&2
 
+# --numeric-ids: the copy stays on this machine, so uid/gid numbers already
+# mean the same owner, and skipping rsync's user-name lookups avoids stalls in
+# getpwnam (opendirectoryd on macOS).
 git -C "$source_dir" ls-files --others --ignored --exclude-standard -z |
-    rsync --archive --files-from=- --from0 "$source_dir/" "$worktree_dir/" >&2
+    rsync --archive --numeric-ids --files-from=- --from0 "$source_dir/" "$worktree_dir/" >&2
 
 if [ -f "$worktree_dir/.envrc" ] && command -v direnv &>/dev/null; then
     echo "Running direnv allow in $worktree_dir" >&2

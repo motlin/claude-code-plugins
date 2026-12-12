@@ -43,8 +43,8 @@ fi
 
 # Copy local Codex configuration without replacing target-branch files
 if [ -d "$ORIGINAL_REPO_PATH/.codex" ]; then
-    echo "rsync --archive --ignore-existing \"$ORIGINAL_REPO_PATH/.codex/\" \"$WORKTREE_PATH/.codex/\""
-    rsync --archive --ignore-existing "$ORIGINAL_REPO_PATH/.codex/" "$WORKTREE_PATH/.codex/"
+    echo "rsync --archive --numeric-ids --ignore-existing \"$ORIGINAL_REPO_PATH/.codex/\" \"$WORKTREE_PATH/.codex/\""
+    rsync --archive --numeric-ids --ignore-existing "$ORIGINAL_REPO_PATH/.codex/" "$WORKTREE_PATH/.codex/"
 fi
 
 # Copy .mise/config.local.toml if it exists
