@@ -14,7 +14,7 @@ import shutil
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from churn_rank import GENERATED, TEST, VENDORED, churn_counts, git, mentions, within  # noqa: E402
+from churn_rank import TEST, churn_counts, excluded, git, mentions, within  # noqa: E402
 
 KINDS = (
     ('relational', re.compile(r'\s(===|!==|==|!=|<=|>=|<|>)\s')),
@@ -70,12 +70,8 @@ def candidates(source, entry, per_file):
 
 
 def skip_reason(path, entry, churn):
-    if VENDORED.search(path):
-        return 'vendored'
-    if GENERATED.search(path):
-        return 'generated'
-    if TEST.search(path):
-        return 'test file'
+    if reason := excluded(path):
+        return reason
     if not entry['covered']:
         return 'no covered lines'
     if not churn:
