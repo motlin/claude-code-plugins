@@ -3,6 +3,7 @@
 
 The normalized report maps each source path, relative to the repository root, to
 {"lines": N, "covered": M, "hit": [line, ...], "uncovered": [line, ...], "partial": [line, ...]}.
+Sources outside the root, such as dependencies or generated files in a temp dir, are left out.
 hit and uncovered together are the executable lines. A partial line ran but left some branch untaken. Supported reports: LCOV (Jest, Vitest, cargo tarpaulin), Cobertura
 XML (pytest-cov), Go coverprofiles and JaCoCo XML. A `just coverage` recipe that writes coverage/lcov.info
 covers any other tool, such as coverage.py over stdlib unittest.
@@ -14,6 +15,9 @@ import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from churn_rank import relative  # noqa: E402
 
 ECOSYSTEMS = {
     'vitest': (['npx', 'vitest', 'run', '--coverage', '--coverage.reporter=lcov'], 'coverage/lcov.info', 'lcov'),
@@ -60,13 +64,6 @@ def detect(root):
     return [dict(zip(('ecosystem', 'command', 'report', 'format'), (name, *ECOSYSTEMS[name]))) for name in found]
 
 
-def relative(root, path):
-    path = Path(path)
-    if path.is_absolute():
-        path = path.resolve().relative_to(Path(root).resolve())
-    return path.as_posix()
-
-
 class Lines:
     """Accumulates per-line hits and partial branches for each file across reports."""
 
@@ -88,7 +85,7 @@ class Lines:
                        'hit': sorted(line for line, hit in lines.items() if hit),
                        'uncovered': sorted(line for line, hit in lines.items() if not hit),
                        'partial': sorted(line for line in self.partial.get(path, ()) if lines.get(line))}
-                for path, lines in sorted(self.hits.items())}
+                for path, lines in sorted(self.hits.items()) if not Path(path).is_absolute()}
 
 
 def parse_lcov(report, root, lines):

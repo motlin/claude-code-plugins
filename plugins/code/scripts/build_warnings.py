@@ -12,6 +12,10 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from churn_rank import relative  # noqa: E402
 
 ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 THIRD_PARTY = {'node_modules', 'site-packages', 'dist-packages', 'vendor', '.venv', 'venv', '.m2', '.cargo', '.gradle'}
@@ -109,18 +113,6 @@ def warnings(lines, slow):
             text = line.strip()
             kind = 'deprecation' if 'deprecat' in text.lower() else 'other'
             yield kind, '', normalize(text), '', line
-
-
-def relative(root, file):
-    if not file:
-        return ''
-    path = Path(file)
-    if path.is_absolute():
-        try:
-            return path.relative_to(root).as_posix()
-        except ValueError:
-            return file
-    return path.as_posix()
 
 
 def third_party(files):
