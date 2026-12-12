@@ -93,15 +93,15 @@ With `dryRun`, print the same plan and stop. Nothing is created: no worktree, no
 
 The engine is a Workflow script, `<plugin-root>/scripts/burn-workflow.js`. It runs five phases:
 
-- **Run tracks:** one agent per track run, each in its own worktree `<repo>-burn-<date>-<track>-<shard>` on the branch `burn/<date>/<track>-<shard>`. The repository name keeps two repos burned on the same day from colliding in the shared parent directory. Every planned run launches at once.
+- **Run tracks:** one agent per track run, each in its own worktree `<repo>-burn-<date>-<track>-<shard>` on the branch `burn/<date>/<track>-<shard>`. The repository name keeps two repos burned on the same day from colliding in the shared parent directory. Every planned run launches at once, except a run whose track sets `alone: true`. Those tracks compare full test runs or timings, which the load of the other runs skews, so each alone run starts only after the parallel runs have finished, and goes through its own verify and gate before the next alone run starts.
 - **Build ideas:** after the tracks, one agent per design question builds it completely in its own worktree on `burn/<date>/idea-<title>`, then recommends keeping or dropping it from what building it showed. Every idea is built; none is queued. An idea its builder recommends dropping keeps its branch and skips verify and gate.
 - **Verify:** fresh-context verifiers try to refute each branch. On an idea branch they check that the implementation is complete and the evidence supports the recommendation, not whether they would have made the same choice. A branch needs more than half the votes to survive; a verifier that dies counts as refuting.
-- **Gate:** the test command, or `git test run <base>..<branch>` when git-test is configured, runs once on each surviving branch, in the background so a suite longer than the foreground command limit still finishes before the gate reports. With no test command, kept branches are marked untested.
+- **Gate:** the test command, or `git test run <base>..<branch>` when git-test is configured, runs once on each surviving branch, in the background so a suite longer than the foreground command limit still finishes before the gate reports. The gate first records `git status --porcelain`, and a gate-failed reason lists any files it printed, so junk left in the worktree is told apart from a real test failure. With no test command, kept branches are marked untested.
 - **Rank and report:** one agent ranks the kept branches, reports idea branches as questions with their recommendations, records coverage with `ledger.py record`, and writes `runs.json` and `REPORT.md` from `references/report-template.md`. Worktrees are removed; branches stay.
 
 A failed, empty, refuted or gate-failed run is never re-run. Cleanup never forces anything: worktrees are removed with a plain `git worktree remove`, and one that git refuses to remove, usually for uncommitted changes, stays and is reported as unfinished. A run's branch stays for the user to inspect, and is listed in `REPORT.md` with its status, unless it has no commits beyond the base, in which case `git branch -d` deletes it.
 
-Read each planned run's track file from `references/tracks/<track>.md`: its frontmatter gives `invokes` and `evidence`, and its body is the run's `instructions`. Then call Workflow with `scriptPath: <plugin-root>/scripts/burn-workflow.js` and these `args`:
+Read each planned run's track file from `references/tracks/<track>.md`: its frontmatter gives `invokes`, `evidence` and the optional `alone`, which is `false` when the track leaves it out, and its body is the run's `instructions`. Then call Workflow with `scriptPath: <plugin-root>/scripts/burn-workflow.js` and these `args`:
 
 | Arg              | Value                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------- |
@@ -115,7 +115,7 @@ Read each planned run's track file from `references/tracks/<track>.md`: its fron
 | `testCommand`    | the test command from preflight, or `null`                                                  |
 | `gitTest`        | `true` when `git config --get-regexp '^test\.'` found a git-test command                    |
 | `tier`           | `{runs, votes, effort}` from the tier table                                                 |
-| `runs`           | the planned runs: `[{track, shard, invokes, evidence, instructions}]` in launch order       |
+| `runs`           | the planned runs: `[{track, shard, invokes, evidence, instructions, alone}]` in plan order  |
 | `dismissed`      | the `track`, `path` and `symbol` of each entry `ledger.py dismissed` printed                |
 
 Launch the run in the same turn as preflight, right after printing the plan. Workflow subagents read the user's latest message as the request they serve, and that message is the `/burn` invocation.
