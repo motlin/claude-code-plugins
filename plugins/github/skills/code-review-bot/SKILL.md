@@ -97,6 +97,17 @@ A pull request thread is public, and the conversation with the user is private. 
 - The same holds for commit messages, pull request titles, and pull request descriptions.
 - When you hand a comment to a subagent, tell it which parts of its brief come from the thread and which are private background, and that private background must not appear in anything it posts.
 
+## Land approved pull requests
+
+Some users approve a pull request by writing "LGTM" as a conversation comment rather than submitting an approving review. Treat that comment as approval of the pull request's content at the moment it was written.
+
+- When you change an approved pull request's content, delete the user's LGTM comment and tell the user in the conversation what changed. A rebase that leaves the patch identical (same `git patch-id --stable`) keeps the approval; any other change, including a conflict resolution or a re-recorded file, removes it. Never write an LGTM on the user's behalf.
+- Merge an approved pull request once it is at the bottom of its stack, its required checks are green, and its branch is up to date with the base. Then rebase what is stacked above it.
+- When the base requires branches to be up to date, every merge puts the other open pull requests behind, and each needs a new CI run before it can merge. Put the approved pull requests in one stack, bottom first, so they land together in one CI run. Keep unapproved pull requests above the approved ones.
+- When a required check fails for a transient reason, such as a rate limit or a runner error, re-run the failed jobs with `gh run rerun <run-id> --failed`, and look for the cause in parallel.
+
+CI runners are shared, so a run on an unapproved pull request delays the approved ones. While approved pull requests are waiting to land, keep a background loop that cancels queued and running pull request runs on branches whose pull request has no LGTM from the user, with `gh api -X POST repos/<owner>/<repo>/actions/runs/<run-id>/cancel`. Leave runs on the default branch alone. Every push and every merge that restacks a pull request starts new runs, so a one-time sweep is not enough. A cancelled pull request gets a new run the next time it is rebased.
+
 ## Report
 
 After each batch of replies, tell the user in the conversation which comments you handled, what changed, and which replies ask them a question. Then say that the listener is running again.
