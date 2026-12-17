@@ -48,6 +48,8 @@ python3 <plugin-root>/scripts/narrate.py --style "professional audiobook narrati
 
 Then run the same command without `--chapters` to get every chapter's MP3 plus `book.m4b` with chapter markers. Cached chunks are not billed again. Use a separate output directory for each voice or style variant so one never overwrites another. Report the output paths and total duration, and say when a run replaces an earlier version.
 
+The script sends each request once and stops on the first HTTP error, printing Gemini's status and message. After a 429 (rate limit or quota) or a 5xx, tell the user what Gemini said, wait out any limit it names, and rerun the same command: `book` and `voices` both keep every finished chunk and sample under `parts/` in the output directory, so a rerun bills only what is missing.
+
 ## Report cost before and after
 
 Audio has measured about 32 output tokens per second, and narration runs roughly 150 to 200 words per minute, so estimate tokens from the word count. Look up the model's current price, state the estimate, and get approval before any run bigger than a sample. Afterward, report the token totals the script printed and the cost they imply, saying which figures are measured and which are estimated.
