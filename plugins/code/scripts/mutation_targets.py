@@ -11,11 +11,10 @@ import json
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from churn_rank import GENERATED, TEST, VENDORED, churn_counts  # noqa: E402
+from churn_rank import TEST, churn_counts, excluded, git, mentions, within  # noqa: E402
 
 KINDS = (
     ('relational', re.compile(r'\s(===|!==|==|!=|<=|>=|<|>)\s')),
@@ -27,14 +26,6 @@ COMMENT = re.compile(r'^(#|//|/\*|\*|--)')
 ARID = re.compile(r'\b(log|logger|logging|console|print|println|printf|eprintln|time|Date|datetime|now|sleep|'
                   r'deadline|timeout|clock|metrics?|counter|gauge|histogram|trace|tracing|span|reserve|'
                   r'with_capacity|ensureCapacity)\b')
-
-
-def mentions(root, names, needle):
-    for name in names:
-        path = Path(root) / name
-        if path.is_file() and needle in path.read_text(errors='replace'):
-            return True
-    return False
 
 
 def detect(root, which=shutil.which):
@@ -79,12 +70,8 @@ def candidates(source, entry, per_file):
 
 
 def skip_reason(path, entry, churn):
-    if VENDORED.search(path):
-        return 'vendored'
-    if GENERATED.search(path):
-        return 'generated'
-    if TEST.search(path):
-        return 'test file'
+    if reason := excluded(path):
+        return reason
     if not entry['covered']:
         return 'no covered lines'
     if not churn:
@@ -111,11 +98,8 @@ def targets(root, coverage, churn, per_file, limit):
 
 def non_test_changes(root):
     """Changed or untracked files, relative to HEAD, that are not test files."""
-    def git(*args):
-        return subprocess.run(['git', *args], cwd=root, check=True, capture_output=True, text=True).stdout
-
-    paths = set(git('diff', '--name-only', '-z', 'HEAD').split('\0'))
-    paths |= set(git('ls-files', '--others', '--exclude-standard', '-z').split('\0'))
+    paths = set(git(root, 'diff', '--name-only', '-z', 'HEAD').split('\0'))
+    paths |= set(git(root, 'ls-files', '--others', '--exclude-standard', '-z').split('\0'))
     return sorted(path for path in paths if path and not TEST.search(path))
 
 
@@ -129,17 +113,15 @@ def main(argv=None):
     pick.add_argument('--since', default='1.year')
     pick.add_argument('--per-file', type=int, default=7)
     pick.add_argument('--limit', type=int, default=10)
-    pick.add_argument('--paths', nargs='*', default=[], help='Only rank files under these directories')
+    pick.add_argument('--paths', nargs='*', default=[], help='Only rank these files and files under these directories')
     commands.add_parser('changed', help='List changed files that are not tests; exit 1 if any')
     args = parser.parse_args(argv)
 
     if args.command == 'detect':
         print(json.dumps(detect(args.root), indent=2))
     elif args.command == 'targets':
-        coverage = json.loads(Path(args.coverage).read_text())
-        if args.paths:
-            prefixes = tuple(path.rstrip('/') + '/' for path in args.paths)
-            coverage = {path: entry for path, entry in coverage.items() if path.startswith(prefixes)}
+        coverage = {path: entry for path, entry in json.loads(Path(args.coverage).read_text()).items()
+                    if within(path, args.paths)}
         churn = churn_counts(args.root, args.since)
         print(json.dumps(targets(args.root, coverage, churn, args.per_file, args.limit), indent=2))
     else:

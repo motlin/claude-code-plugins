@@ -16,13 +16,33 @@ GENERATED = re.compile(r'(^|/)(generated|gen|dist|build|target)/|_pb2\.py$|\.pb\
 TEST = re.compile(r'(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*$|_test\.\w+$|\.(test|spec)\.\w+$|Tests?\.\w+$')
 
 
+def git(root, *args):
+    return subprocess.run(['git', *args], cwd=root, check=True, capture_output=True, text=True).stdout
+
+
+def mentions(root, names, needle):
+    """Whether any of the named files under root contains needle."""
+    for name in names:
+        path = Path(root) / name
+        if path.is_file() and needle in path.read_text(errors='replace'):
+            return True
+    return False
+
+
+def within(path, scopes):
+    """Whether path is one of scopes or lies under one of them; with no scopes, every path is."""
+    return not scopes or path in scopes or path.startswith(tuple(scope.rstrip('/') + '/' for scope in scopes))
+
+
+def excluded(path):
+    """Why path is not first-party source: vendored, generated or test file, else None."""
+    return next((reason for reason, pattern in (('vendored', VENDORED), ('generated', GENERATED), ('test file', TEST))
+                 if pattern.search(path)), None)
+
+
 def skip_reason(path, entry, churn, min_lines):
-    if VENDORED.search(path):
-        return 'vendored'
-    if GENERATED.search(path):
-        return 'generated'
-    if TEST.search(path):
-        return 'test file'
+    if reason := excluded(path):
+        return reason
     if entry['lines'] < min_lines:
         return 'trivial'
     if entry['covered'] >= entry['lines']:
@@ -47,8 +67,7 @@ def rank(coverage, churn, min_lines, limit):
 
 
 def churn_counts(repo, since):
-    log = subprocess.run(['git', 'log', f'--since={since}', '--no-renames', '--relative', '--name-only', '--format='],
-                         cwd=repo, check=True, capture_output=True, text=True).stdout
+    log = git(repo, 'log', f'--since={since}', '--no-renames', '--relative', '--name-only', '--format=')
     counts = {}
     for path in filter(None, log.splitlines()):
         counts[path] = counts.get(path, 0) + 1
@@ -62,13 +81,11 @@ def main(argv=None):
     parser.add_argument('--since', default='1.year')
     parser.add_argument('--min-lines', type=int, default=5)
     parser.add_argument('--limit', type=int, default=10)
-    parser.add_argument('--paths', nargs='*', default=[], help='Only rank files under these directories')
+    parser.add_argument('--paths', nargs='*', default=[], help='Only rank these files and files under these directories')
     args = parser.parse_args(argv)
 
-    coverage = json.loads(Path(args.coverage).read_text())
-    if args.paths:
-        prefixes = tuple(path.rstrip('/') + '/' for path in args.paths)
-        coverage = {path: entry for path, entry in coverage.items() if path.startswith(prefixes)}
+    coverage = {path: entry for path, entry in json.loads(Path(args.coverage).read_text()).items()
+                if within(path, args.paths)}
     print(json.dumps(rank(coverage, churn_counts(args.root, args.since), args.min_lines, args.limit), indent=2))
 
 
