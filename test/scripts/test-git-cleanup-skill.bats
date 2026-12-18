@@ -3,62 +3,44 @@
 setup() {
     PROJECT_ROOT="$(command cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     SKILL="$PROJECT_ROOT/plugins/git/skills/git-cleanup/SKILL.md"
+    IFS= read -r -d '' SKILL_TEXT <"$SKILL" || true
 }
 
-@test "git-cleanup skill is named git-cleanup" {
-    run rg --fixed-strings "name: git-cleanup" "$SKILL"
-    [ "$status" -eq 0 ]
+assert_skill_says() {
+    [[ "$SKILL_TEXT" == *"$1"* ]] && return 0
+    echo "git-cleanup SKILL.md does not say: $1"
+    return 1
 }
 
-@test "git-cleanup skill is listed in the git plugin README" {
-    run rg --fixed-strings '`/git:git-cleanup`' "$PROJECT_ROOT/plugins/git/README.md"
-    [ "$status" -eq 0 ]
+@test "git-cleanup skill is named git-cleanup and listed in the git plugin README" {
+    assert_skill_says "name: git-cleanup"
+
+    IFS= read -r -d '' readme <"$PROJECT_ROOT/plugins/git/README.md" || true
+    [[ "$readme" == *"\`/git:git-cleanup\`"* ]]
 }
 
-@test "git-cleanup skill rebases through the rebase-all skill" {
-    run rg --fixed-strings "git:rebase-all" "$SKILL"
-    [ "$status" -eq 0 ]
-}
+@test "git-cleanup skill removes worktrees, then rebases through rebase-all, and keeps its safety rules" {
+    assert_skill_says 'export UPSTREAM_REMOTE=origin'
+    assert_skill_says ".git/info/exclude"
 
-@test "git-cleanup skill points UPSTREAM_REMOTE at origin in .envrc when upstream is missing" {
-    run rg --fixed-strings 'export UPSTREAM_REMOTE=origin' "$SKILL"
-    [ "$status" -eq 0 ]
-}
+    # Local merged branches go without asking; remote branches need a yes.
+    assert_skill_says "Delete duplicate twins and local merged branches without asking"
+    assert_skill_says "Remote branches are different: ask before deleting any."
+    assert_skill_says "OFFLINE=true <plugin-root>/scripts/delete-merged"
 
-@test "git-cleanup skill offers .git/info/exclude for local-only files" {
-    run rg --fixed-strings ".git/info/exclude" "$SKILL"
-    [ "$status" -eq 0 ]
-}
+    # A checkout during a stopped rebase carries the rebase onto the new branch,
+    # and the next --continue commits there.
+    assert_skill_says "Never switch branches while a rebase is stopped"
 
-@test "git-cleanup skill deletes local merged branches without asking but asks before deleting remote branches" {
-    run rg --fixed-strings "Delete duplicate twins and local merged branches without asking" "$SKILL"
-    [ "$status" -eq 0 ]
+    assert_skill_says "never \`--force\`"
 
-    run rg --fixed-strings "Remote branches are different: ask before deleting any." "$SKILL"
-    [ "$status" -eq 0 ]
+    # rebase-all skips branches checked out in other worktrees, so the skill
+    # removes worktrees through clean-worktrees on a line above the rebase.
+    rebase_phrase="Rebase with the \`git:rebase-all\` skill"
+    assert_skill_says "$rebase_phrase"
 
-    run rg --fixed-strings "OFFLINE=true <plugin-root>/scripts/delete-merged" "$SKILL"
-    [ "$status" -eq 0 ]
-}
-
-# A checkout during a stopped rebase carries the rebase onto the new branch, and
-# the next --continue commits there.
-@test "git-cleanup skill forbids switching branches while a rebase is stopped" {
-    run rg --fixed-strings "Never switch branches while a rebase is stopped" "$SKILL"
-    [ "$status" -eq 0 ]
-}
-
-# rebase-all skips branches checked out in other worktrees, so removing the
-# worktrees first lets their branches be rebased.
-@test "git-cleanup skill removes worktrees through clean-worktrees before rebasing" {
-    run rg --fixed-strings "git:clean-worktrees" "$SKILL"
-    [ "$status" -eq 0 ]
-    worktrees_line="$(rg --line-number --fixed-strings "git:clean-worktrees" "$SKILL" | head -1 | cut -d: -f1)"
-    rebase_line="$(rg --line-number --fixed-strings "Rebase with the \`git:rebase-all\` skill" "$SKILL" | cut -d: -f1)"
-    [ "$worktrees_line" -lt "$rebase_line" ]
-}
-
-@test "git-cleanup skill never removes worktrees with --force" {
-    run rg --fixed-strings "never \`--force\`" "$SKILL"
-    [ "$status" -eq 0 ]
+    # Every line above the one that starts the rebase.
+    before_rebase="${SKILL_TEXT%%"$rebase_phrase"*}"
+    before_rebase="${before_rebase%$'\n'*}"
+    [[ "$before_rebase" == *"git:clean-worktrees"* ]]
 }
