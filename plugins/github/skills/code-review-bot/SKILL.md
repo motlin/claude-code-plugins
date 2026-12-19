@@ -97,6 +97,38 @@ A pull request thread is public, and the conversation with the user is private. 
 - The same holds for commit messages, pull request titles, and pull request descriptions.
 - When you hand a comment to a subagent, tell it which parts of its brief come from the thread and which are private background, and that private background must not appear in anything it posts.
 
+## Keep pull requests free of conflicts
+
+The user cannot review a pull request that conflicts with its base. A pull request under review may be red or have its CI cancelled, but it must merge cleanly. This matters most at the bottom of a stack, where a conflict with the default branch hides every pull request above it.
+
+Every merge into the default branch can put a conflict into any other open pull request, including ones nobody has touched for days. Check after each merge you make, and keep a background loop that checks every few minutes while you are watching, because the user and other sessions merge too.
+
+Check with a local test merge instead of asking GitHub, which computes `mergeable` lazily and often answers `UNKNOWN`:
+
+```bash
+git fetch origin
+gh pr list --state open --limit 300 --json number,headRefOid,baseRefName \
+    --jq '.[] | "\(.number) \(.headRefOid) \(.baseRefName)"' |
+while read -r number head base; do
+    git merge-tree --write-tree --name-only "origin/$base" "$head" >/dev/null ||
+        echo "#$number conflicts with $base"
+done
+```
+
+`git merge-tree` exits non-zero on a conflict and prints the conflicted paths, without touching a worktree. When the repository fetches `refs/pull/*/head`, the head commits are already local. Report each conflict once per pair of head and base commits, so the loop stays quiet until something new conflicts.
+
+Check every open pull request, not only the ones being reviewed now. The bottom of each stack is tested against the default branch, and each stacked pull request against the branch below it.
+
+When a pull request conflicts, rebase its whole stack onto the base and push, without waiting to be asked:
+
+- Resolve source conflicts by reading what the commit on the base changed, and keep the intent of both sides.
+- Never merge a generated or recorded file by hand. Take the base's side and regenerate it, locally with the narrowest test that writes it, or through CI when only a full build can.
+- When the conflict is not mechanical, because the base changed the design the pull request builds on or already contains its change, stop and tell the user what collides.
+- Restack the pull requests above it in the same round, and run the test merge again on each before reporting.
+- A resolution changes the patch, so the approval rule below applies to an approved pull request.
+
+Tell the user which pull requests conflicted, what collided, and how each was resolved.
+
 ## Land approved pull requests
 
 Some users approve a pull request by writing "LGTM" as a conversation comment rather than submitting an approving review. Treat that comment as approval of the pull request's content at the moment it was written.
