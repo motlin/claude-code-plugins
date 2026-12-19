@@ -5,7 +5,7 @@ description: 'Spend spare weekly quota before the usage reset: fan out improveme
 
 # Burn
 
-Turn quota that would otherwise expire into reviewable work on existing code. The run leaves local `burn/<date>/<track>-<shard>` branches that pass tests, plus `burn/<date>/idea-<title>` branches that each build one design question a track raised and say whether to keep it. Nothing is queued in `.llm/todo.md`. The run never asks the user anything: a track fixes what needs no decision, drops what the repository cannot fix, and hands only design questions to the idea phase. It never pushes and never opens PRs. An empty run is a valid outcome: a track that finds nothing worth doing produces no branch.
+Turn quota that would otherwise expire into reviewable work on existing code. The run leaves local `burn/<date>/<track>-<shard>` branches that pass tests, plus `burn/<date>/idea-<title>` branches that each build one design question a track raised and say whether to keep it. It also stacks every kept branch on one `burn/<date>/line` branch whose tip passes the tests, bisecting out any branch that breaks it. Nothing is queued in `.llm/todo.md`. The run never asks the user anything: a track fixes what needs no decision, drops what the repository cannot fix, and hands only design questions to the idea phase. It never pushes and never opens PRs. An empty run is a valid outcome: a track that finds nothing worth doing produces no branch.
 
 Resolve `<plugin-root>` first: in Claude Code use `${CLAUDE_PLUGIN_ROOT}`; in Codex use the plugin root that contains this `skills/burn/SKILL.md` file.
 
@@ -36,6 +36,12 @@ Do preflight yourself, in this session, before any Workflow launches. Run these 
 ### Check the starting point
 
 Find the upstream-tracking commit the track worktrees will branch from (`git rev-parse @{upstream}`, falling back to the default branch). Each track run gets its own worktree beside the repository, the way the `git:worktree` skill places them, but created with `git worktree add` from this exact commit, because `worktree.sh` only branches from a remote branch. A dirty checkout is fine and is never touched. Mention uncommitted changes in the summary, since they are not part of what the tracks see.
+
+### Bring in-flight work up to date
+
+Work already done but not landed must not be done twice. Run the `git:rebase-all` skill so every local branch sits on the upstream commit, resolving conflicts as it says; burn asks nothing, so skip its offer to delete merged branches. When the checkout is dirty or stopped in a rebase, merge or cherry-pick, skip the rebase rather than touch it, and say so in the plan. A branch whose conflicts cannot be resolved stays where it was; name it in the plan.
+
+Then list the in-flight work: every local branch with commits not on the upstream commit, including branches from earlier burn runs, and every open pull request of the user's (`gh pr list --author @me`), each with its commit subjects. Pass it as `inFlight`, so tracks and ideas leave that work alone.
 
 ### Prove the baseline is green
 
@@ -91,12 +97,13 @@ With `dryRun`, print the same plan and stop. Nothing is created: no worktree, no
 
 ## Launch the workflow
 
-The engine is a Workflow script, `<plugin-root>/scripts/burn-workflow.js`. It runs five phases:
+The engine is a Workflow script, `<plugin-root>/scripts/burn-workflow.js`. It runs six phases:
 
 - **Run tracks:** one agent per track run, each in its own worktree `<repo>-burn-<date>-<track>-<shard>` on the branch `burn/<date>/<track>-<shard>`. The repository name keeps two repos burned on the same day from colliding in the shared parent directory. Every planned run launches at once.
 - **Build ideas:** after the tracks, one agent per design question builds it completely in its own worktree on `burn/<date>/idea-<title>`, then recommends keeping or dropping it from what building it showed. Every idea is built; none is queued. An idea its builder recommends dropping keeps its branch and skips verify and gate.
 - **Verify:** fresh-context verifiers try to refute each branch. On an idea branch they check that the implementation is complete and the evidence supports the recommendation, not whether they would have made the same choice. A branch needs more than half the votes to survive; a verifier that dies counts as refuting.
 - **Gate:** the test command, or `git test run <base>..<branch>` when git-test is configured, runs once on each surviving branch, in the background so a suite longer than the foreground command limit still finishes before the gate reports. With no test command, kept branches are marked untested.
+- **Line up:** one agent cherry-picks every kept branch onto `burn/<date>/line` from the base, tracks first, then ideas. A conflict it cannot resolve keeping both sides leaves that branch out. It runs the test command on the tip, `git test run HEAD^!` when git-test is configured, and when it fails, `git bisect run` with the same command finds the first bad commit; that commit's branch is left out and the line rebuilt until its tip passes. The branches themselves never change, so the user can land the line or pick from it.
 - **Rank and report:** one agent ranks the kept branches, reports idea branches as questions with their recommendations, records coverage with `ledger.py record`, and writes `runs.json` and `REPORT.md` from `references/report-template.md`. Worktrees are removed; branches stay.
 
 A failed, empty, refuted or gate-failed run is never re-run. Cleanup never forces anything: worktrees are removed with a plain `git worktree remove`, and one that git refuses to remove, usually for uncommitted changes, stays and is reported as unfinished. A run's branch stays for the user to inspect, and is listed in `REPORT.md` with its status, unless it has no commits beyond the base, in which case `git branch -d` deletes it.
@@ -117,12 +124,13 @@ Read each planned run's track file from `references/tracks/<track>.md`: its fron
 | `tier`           | `{runs, votes, effort}` from the tier table                                                 |
 | `runs`           | the planned runs: `[{track, shard, invokes, evidence, instructions}]` in launch order       |
 | `dismissed`      | the `track`, `path` and `symbol` of each entry `ledger.py dismissed` printed                |
+| `inFlight`       | `[{branch, subjects}]` for the in-flight work from preflight                                |
 
 Launch the run in the same turn as preflight, right after printing the plan. Workflow subagents read the user's latest message as the request they serve, and that message is the `/burn` invocation.
 
 To resume a stopped run, re-invoke Workflow with the persisted script path and `resumeFromRunId`, with the args unchanged, so finished track runs replay from cache.
 
-When it returns, add the run's total token spend from the Workflow result to `runs.json` as `totalTokens`, so the next preflight can project its cost. Then show the user the ranked branches, each idea branch with its keep or drop recommendation, and the Workflow result's `report` path. When `report` is null the report agent did not write `REPORT.md`; say so. Never push or open a PR.
+When it returns, add the run's total token spend from the Workflow result to `runs.json` as `totalTokens`, so the next preflight can project its cost. Then show the user the line, with its test result and the branches left out of it and why, the ranked branches, each idea branch with its keep or drop recommendation, and the Workflow result's `report` path. When `report` is null the report agent did not write `REPORT.md`; say so. Never push or open a PR.
 
 ## After the run: turning branches into pull requests
 
@@ -140,4 +148,4 @@ Codex has no Workflow tool, so you are the orchestrator and do by hand what the 
 - Gate a surviving branch by running the gate prompt's command once in its worktree. A failing branch gets the cleanup prompt and is recorded as `gate-failed`. With no test command, keep it as untested.
 - Never re-run a failed, empty, refuted or gate-failed run, and never fix a branch to make it pass.
 - After each run, append its outcome to `.llm/burn/<date>/runs.json` in the shape the script builds. Long runs outlive one Codex session, and `runs.json` is the resume point: a fresh session continues from the first planned run it does not list.
-- When every run is done, deduplicate the findings by track, path and symbol, dropping dismissed ones. Build each one with the idea prompt, verify a keep recommendation with the idea verify prompt and gate it, then follow the rank-and-report prompt and remove the kept branches' worktrees with the cleanup prompt. Report as the Workflow would, and never push or open a PR.
+- When every run is done, deduplicate the findings by track, path and symbol, dropping dismissed ones. Build each one with the idea prompt, verify a keep recommendation with the idea verify prompt and gate it, then follow the line-up prompt, then the rank-and-report prompt and remove the kept branches' worktrees with the cleanup prompt. Report as the Workflow would, and never push or open a PR.

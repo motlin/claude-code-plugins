@@ -23,6 +23,10 @@ export const meta =
 			detail: "the test command must pass on each surviving branch",
 		},
 		{
+			title: "Line up",
+			detail: "stack the kept branches on one line and bisect out any that break it",
+		},
+		{
 			title: "Rank and report",
 			detail: "rank branches, update the ledger, write REPORT.md",
 		},
@@ -42,11 +46,13 @@ export const meta =
 //   reportTemplate absolute path of skills/burn/references/report-template.md
 //   runs         [{ track, shard, invokes, evidence, instructions }], in launch order
 //   dismissed    [{ track, path, symbol }] findings the user dismissed
+//   inFlight     [{ branch, subjects }] work done on other branches but not landed yet
 const A = args || {};
 const TIER = A.tier;
 const PLANNED = A.runs.slice(0, TIER.runs);
 const DROPPED = A.runs.slice(TIER.runs);
 const DISMISSED = A.dismissed || [];
+const IN_FLIGHT = A.inFlight || [];
 
 // The user starts a burn and walks away, so every agent hears that a question
 // would leave the run idle until they return.
@@ -223,6 +229,51 @@ const GATE_SCHEMA =
 	required: ["passed", "output"],
 };
 
+const LINE_SCHEMA =
+{
+	type: "object",
+	properties:
+	{
+		included:
+		{
+			type: "array",
+			items:
+			{
+				type: "string",
+			},
+			description: "branches whose commits are on the line, in order",
+		},
+		left:
+		{
+			type: "array",
+			items:
+			{
+				type: "object",
+				properties:
+				{
+					branch:
+					{
+						type: "string",
+					},
+					reason:
+					{
+						type: "string",
+					},
+				},
+				required: ["branch", "reason"],
+			},
+			description:
+				"branches left out of the line, each with the conflict or the first bad commit and failing output",
+		},
+		passed:
+		{
+			type: ["boolean", "null"],
+			description: "whether the test passed on the line's tip; null when there is no test command",
+		},
+	},
+	required: ["included", "left", "passed"],
+};
+
 const RANK_SCHEMA =
 {
 	type: "object",
@@ -267,6 +318,12 @@ function identity(run)
 	};
 }
 
+// Tracks see what earlier runs and the user already did but have not landed,
+// so a burn does not build the same change twice.
+const inFlightNote = IN_FLIGHT.length
+	? `Work already done on other branches, waiting to land; never redo it or raise it as a finding:\n${IN_FLIGHT.map((w) => `- ${w.branch}: ${w.subjects.join("; ")}`).join("\n")}\n\n`
+	: "";
+
 const findingKey = (f) => [f.track, f.path, f.symbol].join("\0");
 const dismissedKeys = new Set(DISMISSED.map(findingKey));
 
@@ -286,7 +343,7 @@ Evidence rule: ${run.evidence} A change without evidence is not committed.
 
 Size rule: a refactoring that keeps behavior the same, such as extracting a helper, removing duplication or giving a fact one home, must leave the production code shorter. Before committing one, count it with \`git diff --shortstat\` limited to production sources, leaving out tests. When it adds more production lines than it removes, discard it instead of committing it, however tidy it looks; the user closes those pull requests. Put the counts in the evidence.
 
-${dismissed.length ? `The user dismissed these findings; never raise them again:\n${dismissed.map((f) => `- ${f.path} ${f.symbol}`).join("\n")}\n\n` : ""}If nothing is worth committing, commit nothing and return committed: false.
+${inFlightNote}${dismissed.length ? `The user dismissed these findings; never raise them again:\n${dismissed.map((f) => `- ${f.path} ${f.symbol}`).join("\n")}\n\n` : ""}If nothing is worth committing, commit nothing and return committed: false.
 
 Sort every problem you find, including the ones the instructions above say to return:
 - Fix every problem whose fix needs no decision on this branch, with its evidence, even when the skill you invoked would only queue it.
@@ -301,7 +358,7 @@ function ideaPrompt(f, where)
 ${f.title} (${f.path}, ${f.symbol})
 ${f.details}
 
-Create your worktree first: \`git -C ${A.repo} worktree add ${where.worktree} -b ${where.branch} ${A.base}\`. If that command fails, stop: change nothing, create no other worktree, and return committed: false. Work and commit only inside ${where.worktree}, following the repo's commit conventions. Never push, never open a PR, never touch ${A.repo} itself.
+${inFlightNote}Create your worktree first: \`git -C ${A.repo} worktree add ${where.worktree} -b ${where.branch} ${A.base}\`. If that command fails, stop: change nothing, create no other worktree, and return committed: false. Work and commit only inside ${where.worktree}, following the repo's commit conventions. Never push, never open a PR, never touch ${A.repo} itself.
 
 Implement the change completely, as if the user had asked for it: the code, its tests, and the docs it touches, with the repo's tests passing. When the question has more than one answer, build the one you prefer and name the other as the alternative.
 
@@ -692,6 +749,48 @@ const ideaOutcomes = await runAll(ideas, ideaChain, ideaIdentity);
 const outcomes = [...trackOutcomes, ...ideaOutcomes];
 const kept = outcomes.filter((o) => o.status === "kept");
 
+// Each branch passed the gate alone; stacking them shows which ones break each
+// other, and bisect names the first commit that does instead of testing them all.
+phase("Line up");
+const LINE =
+{
+	id: "line",
+	branch: `burn/${A.date}/line`,
+	worktree: `${A.worktreeRoot}/${REPO_NAME}-burn-${A.date}-line`,
+};
+const bisectCommand = A.gitTest ? "git test run HEAD^!" : A.testCommand;
+const lineTest = bisectCommand
+	? `Then run \`${bisectCommand}\` on the tip once in the background and wait for it to exit. If it fails, find the first commit that breaks the line with \`git bisect start <tip> ${A.base}\` and \`git bisect run ${bisectCommand}\`, then \`git bisect reset\`. Rebuild the line without the branch that commit came from and test the tip again, until it passes or no branch is left. Give each branch you leave out the first bad commit and the failing output as its reason. Never edit a commit to make the line pass.`
+	: "There is no test command: build the line, test nothing, and return passed: null.";
+const line = kept.length
+	? await ask(
+			`You line up the kept branches of the burn run of ${A.date} over ${A.repo}, so the user can land them as one line.
+
+Create the worktree: \`git -C ${A.repo} worktree add ${LINE.worktree} -b ${LINE.branch} ${A.base}\`. Work only there; never push, never touch ${A.repo} itself, and never change the branches below.
+
+Cherry-pick each branch's commits onto the line, with \`git cherry-pick ${A.base}..<branch>\`, in this order:
+${kept.map((o) => `- ${o.branch}`).join("\n")}
+
+When a cherry-pick conflicts, resolve it with the \`git:conflicts\` skill when both sides' changes can be kept. Otherwise run \`git cherry-pick --abort\` and leave that branch out, naming the conflicting files as its reason.
+
+${lineTest}`,
+			{
+				label: "line",
+				phase: "Line up",
+				schema: LINE_SCHEMA,
+			},
+		)
+	: null;
+const lineResult = line
+	?
+		{
+			branch: LINE.branch,
+			included: line.included,
+			left: line.left,
+			passed: line.passed,
+		}
+	: null;
+
 phase("Rank and report");
 const covered = outcomes
 	.filter((o) => o.status !== "failed" && o.kind !== "idea")
@@ -716,6 +815,7 @@ const runsJson = JSON.stringify(
 					}
 				: {}),
 		})),
+		line: lineResult,
 		notLaunched: DROPPED.map((r) => identity(r).id),
 	},
 	null,
@@ -741,7 +841,7 @@ You must write ${A.runDir}/REPORT.md from the template; the run is not reported 
 const reportPath = `${A.runDir}/REPORT.md`;
 const reported = report && report.reportPath === reportPath;
 if (!reported) log(`The report agent did not return ${reportPath}`);
-const keptCleanups = await parallel(kept.map((o) => () => cleanup(o, true)));
+const keptCleanups = await parallel([...kept, ...(line ? [LINE] : [])].map((o) => () => cleanup(o, true)));
 kept.forEach((o, i) =>
 {
 	const left = keptCleanups[i] ? keptCleanups[i].unfinishedWorktree : o.worktree;
@@ -783,5 +883,11 @@ return {
 				}
 			: {}),
 	})),
+	...(lineResult
+		?
+			{
+				line: lineResult,
+			}
+		: {}),
 	notLaunched: DROPPED.map((r) => identity(r).id),
 };

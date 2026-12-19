@@ -7,6 +7,13 @@ Write `REPORT.md` in this shape. Keep every section, writing "None." under a hea
 
 <One paragraph: how many track runs launched, how many ideas were built, how many branches survive, and the tier.>
 
+## The line
+
+- **Branch:** `<line.branch>`, every kept branch that stacks and passes, to land as one line
+- **Tested:** whether the tip passed, or "untested" when `passed` is null
+- **Left out:** each branch in `line.left` with its reason: the conflict, or the first bad commit bisect found and its failing output. Write "None." when every kept branch is on the line.
+- **Review:** `git log -p <base>..<line.branch>`
+
 ## Branches to review
 
 <One section per kept track branch, in rank order. Idea branches go under Ideas to decide.>

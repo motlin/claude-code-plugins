@@ -104,6 +104,12 @@ async function runWorkflow(args, responders)
 		"verify:": upheld,
 		"gate:": passed,
 		"cleanup:": () => removed(),
+		line: () => (
+		{
+			included: ["included-by-agent"],
+			left: [],
+			passed: true,
+		}),
 		"rank-and-report": () => (
 		{
 			ranked: ["ranked-by-agent"],
@@ -198,9 +204,25 @@ test("each run gets its branch, verify votes and a gate; kept worktrees are remo
 					tested: true,
 				},
 			],
+			line:
+			{
+				branch: "burn/2000-01-01/line",
+				included: ["included-by-agent"],
+				left: [],
+				passed: true,
+			},
 			notLaunched: [],
 		},
 	);
+	const line = prompt(calls, "line");
+	assert.match(
+		line,
+		/worktree add \/worktrees\/repo-burn-2000-01-01-line -b burn\/2000-01-01\/line abc123`[\s\S]*- burn\/2000-01-01\/code-review-src-a\n- burn\/2000-01-01\/code-review-src-b\n- burn\/2000-01-01\/coverage-src-a\n/,
+	);
+	assert.match(line, /`git bisect start <tip> abc123`[\s\S]*`git bisect run just test`/);
+	assert.match(line, /Never edit a commit to make the line pass/);
+	assert.match(prompt(calls, "rank-and-report"), /"line": \{\n\s*"branch": "burn\/2000-01-01\/line"/);
+	assert.deepEqual(labels(calls, "cleanup:line"), ["cleanup:line"]);
 	assert.deepEqual(labels(calls, "verify:code-review-src-a"), [
 		"verify:code-review-src-a:1",
 		"verify:code-review-src-a:2",
@@ -212,7 +234,7 @@ test("each run gets its branch, verify votes and a gate; kept worktrees are remo
 	assert.match(prompt(calls, "gate:code-review-src-a"), /run `just test` once in the background/);
 	assert.match(prompt(calls, "gate:code-review-src-a"), /wait for it to exit, however long it takes/);
 	const cleanups = calls.filter((c) => c.label.startsWith("cleanup:"));
-	assert.deepEqual(cleanups.length, 3);
+	assert.deepEqual(cleanups.length, 4);
 	cleanups.forEach((c) => assert.doesNotMatch(c.prompt, /--force|branch -[dD]/));
 	calls.forEach((c) => assert.match(c.prompt, /The user is away until the run ends: ask them nothing/, c.label));
 	assert.deepEqual(
@@ -404,6 +426,11 @@ test("without a test command there is no gate and kept branches are untested", a
 			tested: false,
 		},
 	]);
+	assert.match(
+		prompt(calls, "line"),
+		/There is no test command: build the line, test nothing, and return passed: null\./,
+	);
+	assert.doesNotMatch(prompt(calls, "line"), /bisect/);
 });
 
 test("with git-test configured the gate runs it across the branch's commits", async () =>
@@ -421,6 +448,7 @@ test("with git-test configured the gate runs it across the branch's commits", as
 		prompt(calls, "gate:code-review-src-a"),
 		/run `git test run abc123\.\.burn\/2000-01-01\/code-review-src-a` once/,
 	);
+	assert.match(prompt(calls, "line"), /`git bisect run git test run HEAD\^!`/);
 });
 
 test("design questions are built once each as idea branches, deduplicated across runs and without dismissed ones", async () =>
@@ -561,7 +589,26 @@ test("dismissed findings reach only their own track's prompts", async () =>
 
 test("track prompts carry the track's invocation, instructions and evidence rule", async () =>
 {
-	const {calls} = await runWorkflow(BASE_ARGS, {});
+	const {calls} = await runWorkflow(
+		{
+			...BASE_ARGS,
+			inFlight: [
+				{
+					branch: "speed-up-tests",
+					subjects: ["Copy one template repo per test.", "Run bats in parallel."],
+				},
+			],
+		},
+		{
+			"track:": (label) =>
+				label === "track:coverage-src-a" ? committed([finding("src/a/x.py", "x")]) : committed(),
+		},
+	);
+
+	const inFlight =
+		/Work already done on other branches, waiting to land; never redo it or raise it as a finding:\n- speed-up-tests: Copy one template repo per test\.; Run bats in parallel\./;
+	assert.match(prompt(calls, "track:coverage-src-a"), inFlight);
+	assert.match(calls.find((c) => c.label.startsWith("idea:")).prompt, inFlight);
 
 	const p = prompt(calls, "track:coverage-src-a");
 	assert.match(p, /Invoke: coverage high src\/a, unattended/);
