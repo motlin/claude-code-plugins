@@ -129,6 +129,31 @@ When a pull request conflicts, rebase its whole stack onto the base and push, wi
 
 Tell the user which pull requests conflicted, what collided, and how each was resolved.
 
+## Stay inside GitHub's rate limits
+
+Every `gh` call from you, your background loops and every agent you started draws on one account quota: 5,000 REST requests an hour, and a separate 5,000 points an hour for GraphQL, which `gh pr view`, `gh pr list` and `gh pr checks` use. GitHub also refuses bursts with a secondary limit while quota remains. A refusal reads "API rate limit exceeded".
+
+Read the quota before starting anything that makes many calls, and whenever a call is refused. This call is free:
+
+```bash
+gh api rate_limit --jq '.resources | {core, graphql}'
+```
+
+- Size background loops to the quota. Count the calls one round makes, multiply by the rounds per hour and by the number of loops and agents running, and lengthen the interval until the total is well under the limit.
+- Prefer one batched query over a call per pull request.
+- When a call is refused, stop calling. Do not retry in a loop. Tell every agent you started to stop its `gh` calls, tell the user the limit was hit and when it resets, and schedule one wake-up for after the reset.
+- Find what used the quota and fix it before resuming, as you would any other failure.
+
+### Verify locally while GitHub is limited
+
+While the limit holds, CI results cannot be read and new runs may not start, so verification moves to local builds until the reset. Local builds are slow and contend for the machine, so run them one at a time:
+
+- Start one subagent that owns local builds, on a Sonnet or Opus model, and keep it for the whole limited period. Only this agent runs builds. Every other agent, and you, send it a request and wait for its answer.
+- A request names one commit and the narrowest build that verifies it. The build owner runs requests in order, one commit at a time, in its own worktree, never two builds at once.
+- It reports each result with the commit, the command and the failing output, and does not fix anything itself.
+- Order the queue by what the user is waiting on: approved pull requests first, bottom of each stack first.
+- Never push only to trigger CI while limited. When the limit lifts, stop the build owner once its current build ends and go back to CI.
+
 ## Open what waits on the user in their browser
 
 The user reviews in the browser and asks for tabs in two ways. Open tabs only when asked, and open exactly the set asked for.
