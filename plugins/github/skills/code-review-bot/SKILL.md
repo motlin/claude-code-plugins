@@ -129,6 +129,71 @@ When a pull request conflicts, rebase its whole stack onto the base and push, wi
 
 Tell the user which pull requests conflicted, what collided, and how each was resolved.
 
+## Open what waits on the user in their browser
+
+The user reviews in the browser and asks for tabs in two ways. Open tabs only when asked, and open exactly the set asked for.
+
+Give the browser one URL per argument. An unquoted variable holding several URLs is one argument in zsh, and the browser opens it as a single broken address. Write the URLs to a file, one per line, and pass them with `xargs`:
+
+```bash
+xargs open -na "Google Chrome" --args --profile-directory="Default" < urls.txt
+```
+
+On another machine the user names, run the same command there over `ssh`. Tell the user how many tabs opened and how they are grouped, bottom of each stack first, so they can pick where to start.
+
+### Recent pull requests the user has not touched
+
+When the user asks to open recent pull requests, open every open pull request created in the window they give, 24 hours when they give none, that has no sign of them: no conversation comment, no inline comment and no review from the user. An approval comment counts as a sign. Open each at its changes view:
+
+```bash
+since=$(date -u -v-24H +%Y-%m-%dT%H:%M:%SZ)
+gh pr list --state open --limit 300 --json number,createdAt \
+    --jq ".[] | select(.createdAt >= \"$since\") | .number" |
+while read -r number; do
+    signs=$(
+        {
+            gh api "repos/{owner}/{repo}/issues/$number/comments" --paginate --jq '.[].user.login'
+            gh api "repos/{owner}/{repo}/pulls/$number/comments" --paginate --jq '.[].user.login'
+            gh api "repos/{owner}/{repo}/pulls/$number/reviews" --paginate --jq '.[].user.login'
+        } | grep -c -x "$user"
+    )
+    [ "$signs" -eq 0 ] && echo "https://github.com/$owner/$repo/pull/$number/changes"
+done > urls.txt
+```
+
+A pull request the user read without writing anything looks untouched. Say so when you report the count.
+
+### Bot replies the user has not answered
+
+When the user asks to open the questions waiting on them, open every place where the bot spoke last and the user has neither replied nor resolved it:
+
+- a review thread that is not resolved and whose last comment is the bot's;
+- a pull request conversation whose last comment, ignoring CI and other automation, is the bot's.
+
+Open each at the bot's last comment, using the comment's own URL, so the tab lands on the thread. Whether a thread is resolved is only in the GraphQL API:
+
+```bash
+gh api graphql --paginate -f query='
+query($endCursor: String) {
+  repository(owner: "OWNER", name: "REPO") {
+    pullRequests(states: OPEN, first: 20, after: $endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number
+        reviewThreads(first: 100) {
+          nodes { isResolved comments(last: 1) { nodes { author { login } url } } }
+        }
+        comments(last: 15) { nodes { author { login } url } }
+      }
+    }
+  }
+}'
+```
+
+The cursor variable must be named `$endCursor` and the query must select `pageInfo { hasNextPage endCursor }`. With any other name `--paginate` requests the first page again and again until the account's rate limit is used up.
+
+Most bot replies are reports of finished work, not questions. List the ones that ask something first, and tell the user how many of each there are.
+
 ## Land approved pull requests
 
 Some users approve a pull request by writing "LGTM" as a conversation comment rather than submitting an approving review. Treat that comment as approval of the pull request's content at the moment it was written.
