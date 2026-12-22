@@ -110,6 +110,23 @@ Some users approve a pull request by writing "LGTM" as a conversation comment ra
 - When the base requires branches to be up to date, every merge puts the other open pull requests behind, and each needs a new CI run before it can merge. Put the approved pull requests in one stack, bottom first, so they land together in one CI run. Keep unapproved pull requests above the approved ones.
 - When a required check fails for a transient reason, such as a rate limit or a runner error, re-run the failed jobs with `gh run rerun <run-id> --failed`, and look for the cause in parallel.
 
+### Land everything while the user is away
+
+When the user is about to go offline, or the computer may sleep, set up the approved pull requests so that GitHub merges them without this session. Do this without waiting to be asked, once the user has put you in charge of merging, and tell them what will land.
+
+GitHub refuses auto-merge on stacked pull requests ("Auto-merge is not supported for stacked pull requests"), so land the whole stack through its top pull request:
+
+- Pick only pull requests with the user's LGTM that you expect to pass CI. Leave out any that conflict or whose patch would change.
+- Rebase them into one line of commits on the base branch, test the top commit locally, and dissolve the stack with `gh stack unstack <stack-number>`.
+- Change the top pull request's base to the base branch before pushing. Changing it afterwards starts a second run on the same commit, the two cancel each other, and the cancelled required check blocks the merge.
+- Push the top branch, then turn on auto-merge with the GraphQL mutation `enablePullRequestAutoMerge`. Don't use `gh pr merge --auto`, which merges immediately when nothing blocks the pull request.
+- Set up only one such pull request. When the base requires branches to be up to date, the first merge leaves any other one behind.
+- Cancel CI on every other pull request, and confirm that the remaining run is on the pushed commit.
+
+After it merges, close the other pull requests whose commits it carried, with a comment that names it. GitHub doesn't mark them as merged after a rebase merge.
+
+### Keep the runners free
+
 CI runners are shared, so a run on an unapproved pull request delays the approved ones. While approved pull requests are waiting to land, keep a background loop that cancels queued and running pull request runs on branches whose pull request has no LGTM from the user, with `gh api -X POST repos/<owner>/<repo>/actions/runs/<run-id>/cancel`. Leave runs on the default branch alone. Every push and every merge that restacks a pull request starts new runs, so a one-time sweep is not enough. A cancelled pull request gets a new run the next time it is rebased.
 
 ## Report
