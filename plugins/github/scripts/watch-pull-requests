@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Wait for something that needs attention on a user's open pull requests
+# Usage: watch-pull-requests <owner>/<repo> <user-login> <state-file>
+#
+# Polls once a minute, and exits 0 after printing what is new:
+#   comment <id> <url> <path>:<line> <created-at>, then the body and a --- line
+#   conflict <url> with <base-branch>
+#   failure <url> at <head-sha>
+#
+# Comments count when the user wrote them, on any pull request, open or not.
+# Conflicts and failed checks count on the user's open pull requests. Cancelled
+# checks are not failures, although GitHub's own rollup state says they are.
+#
+# The state file records what was reported, so running this again with the same
+# file reports only what is new. Without one, comments count from now on, and
+# conflicts and failures that already exist are reported right away.
+
+set -Eeuo pipefail
+
+if [ $# -ne 3 ]; then
+    echo "Usage: watch-pull-requests <owner>/<repo> <user-login> <state-file>" >&2
+    exit 2
+fi
+
+repo="$1"
+user="$2"
+state_file="$3"
+
+# shellcheck disable=SC2016
+pulls_query='query($owner: String!, $name: String!, $endCursor: String) {
+    repository(owner: $owner, name: $name) {
+        pullRequests(states: OPEN, first: 100, after: $endCursor) {
+            pageInfo { hasNextPage endCursor }
+            nodes {
+                number url headRefOid baseRefName mergeable
+                author { login }
+                commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 1) {
+                    checkRunCountsByState { state count }
+                    statusContextCountsByState { state count }
+                } } } } }
+            }
+        }
+    }
+}'
+
+# Inputs, in order: the state, inline comments, conversation comments, pulls.
+# A pull request whose mergeability GitHub is still computing keeps its conflict.
+# shellcheck disable=SC2016
+find_news='
+    .[0] as $state
+    | (.[1] + .[2]
+        | map(select(.user.login == $user and .created_at >= $state.since))
+        | map(select(.id as $id | $state.comments | index($id) | not))
+        | sort_by(.created_at)) as $comments
+    | (.[3] | map(select(.author.login == $user))) as $pulls
+    | ($pulls | map(
+        . as $pull
+        | [.commits.nodes[].commit.statusCheckRollup.contexts // empty
+            | (.checkRunCountsByState + .statusContextCountsByState)[]
+            | select(.state | IN("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"))
+            | .count] as $failed
+        | (if .mergeable == "CONFLICTING" then {kind: "conflict", text: "conflict \(.url) with \(.baseRefName)"} else empty end),
+          (if ($failed | add // 0) > 0 then {kind: "failure", text: "failure \(.url) at \(.headRefOid)"} else empty end)
+        | . + {key: "\(.kind) \($pull.number) \($pull.headRefOid)"})) as $problems
+    | ($pulls | map(select(.mergeable == "UNKNOWN") | "conflict \(.number) \(.headRefOid)")) as $undecided
+    | {
+        state: {
+            since: $state.since,
+            comments: ($state.comments + ($comments | map(.id))),
+            problems: (($problems | map(.key)) + ($state.problems - ($state.problems - $undecided)))
+        },
+        news: (
+            ($comments | map("comment \(.id) \(.html_url) \(if .path then "\(.path):\(.line // .original_line)" else "conversation" end) \(.created_at)\n\(.body)\n---"))
+            + ($problems | map(select(.key as $key | $state.problems | index($key) | not) | .text))
+        )
+    }'
+
+if [ ! -e "$state_file" ]; then
+    jq -n '{since: (now | todate), comments: [], problems: []}' >"$state_file"
+fi
+
+while true; do
+    state="$(cat "$state_file")"
+    since="$(jq -r .since <<<"$state")"
+    inline="$(gh api --paginate "repos/$repo/pulls/comments?since=$since&per_page=100" | jq -s 'add // []')"
+    conversation="$(gh api --paginate "repos/$repo/issues/comments?since=$since&per_page=100" | jq -s 'add // []')"
+    pulls="$(gh api graphql --paginate -f query="$pulls_query" -f owner="${repo%%/*}" -f name="${repo#*/}" |
+        jq -s 'map(.data.repository.pullRequests.nodes[])')"
+
+    result="$(printf '%s\n' "$state" "$inline" "$conversation" "$pulls" | jq -s --arg user "$user" "$find_news")"
+    jq .state <<<"$result" >"$state_file.new"
+    mv "$state_file.new" "$state_file"
+
+    if [ "$(jq '.news | length' <<<"$result")" -gt 0 ]; then
+        jq -r '.news[]' <<<"$result"
+        exit 0
+    fi
+    sleep 60
+done

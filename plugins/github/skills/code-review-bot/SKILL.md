@@ -1,6 +1,6 @@
 ---
 name: code-review-bot
-description: Address the user's review comments on a pull request, reply in each comment's thread as the repository's GitHub App bot, and keep watching the pull request for more feedback. Use when the user says they left comments or feedback on a PR, asks you to reply as a bot, or asks you to watch a PR for feedback.
+description: Address the user's review comments on a pull request, reply in each comment's thread as the repository's GitHub App bot, and keep watching for more feedback, merge conflicts, and failed GitHub Actions checks. Use when the user says they left comments or feedback on a PR, asks you to reply as a bot, or asks you to watch a PR for feedback.
 ---
 
 # Code Review Bot
@@ -14,28 +14,23 @@ Resolve `<plugin-root>` before running plugin scripts:
 
 ## Start watching first
 
-Start the listener in the background before reading any comments, because it misses changes made before it starts:
+Start the watcher in the background before reading any comments, so that nothing written in the meantime is missed:
 
 ```bash
-gh event listen --resource https://github.com/<owner>/<repo>/pull/<number> \
-    --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1 \
-    --timeout 24h
+<plugin-root>/scripts/watch-pull-requests <owner>/<repo> <user-login> <state-file>
 ```
 
-The listener exits after the first event. Every time it exits, start it again before reading the pull request, then read what changed. Events carry no details.
+It polls once a minute and exits as soon as there is something new, printing each item:
 
-Every bot reply also submits a review, so the bot's own replies wake the listener. When the only new reviews come from the bot, restart the listener and say nothing.
+- `comment`: the user wrote an inline or conversation comment on any pull request in the repository, merged and closed ones included.
+- `conflict`: one of the user's open pull requests conflicts with its base branch.
+- `failure`: a check failed on one of the user's open pull requests. Cancelled checks don't count.
 
-The listener has no event for a conversation comment, the kind written in the box at the bottom of the pull request. The user writes those too, for example "LGTM" or feedback about the pull request as a whole, and none of them wakes the listener. Beside the listener, run a background loop that reads the conversation comments once a minute and exits when the user has written one that no later bot comment answers:
+Keep the state file outside the repository, such as in the session's scratch directory, and pass the same file every time. It records what was already reported, so nothing is reported twice or missed between runs. Every time the watcher exits with news, start it again before handling what it printed. If it exits with an error, find the cause before starting it again.
 
-```bash
-gh api --paginate repos/<owner>/<repo>/issues/<number>/comments \
-    --jq '.[] | "\(.id) \(.user.login) \(.created_at): \(.body)"'
-```
+The watcher does not see the text of a submitted review. Read reviews whenever you read a pull request's comments.
 
-When it exits, start it again before handling what it found. When watching several pull requests, run the same loop over all of them, and use it for inline comments as well.
-
-Stop watching when the pull request is merged or closed, or when the user says to stop.
+Keep watching until the user says to stop. A pull request that is merged or closed drops out of the conflict and check reports by itself.
 
 ## Read the new comments
 
@@ -58,6 +53,15 @@ Decide whether each comment asks for a change or asks a question.
 - A question: answer it in the thread, and don't change code. When the answer suggests a change, describe the options in the reply and ask which the user wants.
 
 Investigate before replying. For example, when the user asks why the code doesn't reuse an existing utility, find that utility and check whether it fits before answering.
+
+## Handle conflicts and failed checks
+
+Handle these without waiting for the user to notice them. Before asking the user to review a pull request, check that it has no conflict and no failed check.
+
+- A conflict: rebase the pull request onto its base branch, resolve the conflicts with the `git:conflicts` skill, run the `build:precommit` skill, and push with `git push --force-with-lease`. Then rebase every pull request stacked above it. When a merge caused the conflict, the pull requests that were stacked on the merged one usually need the same.
+- A failed check: read the failing job's log and fix the cause as the `github:gha` skill describes. Commit the fix as a fixup of the commit that caused it.
+
+Resolving a conflict can change what the user approved, so follow the approval rules under "Land approved pull requests". When a resolution needs a decision that only the user can make, stop the rebase and ask.
 
 ## Reply as the bot
 
@@ -110,4 +114,4 @@ CI runners are shared, so a run on an unapproved pull request delays the approve
 
 ## Report
 
-After each batch of replies, tell the user in the conversation which comments you handled, what changed, and which replies ask them a question. Then say that the listener is running again.
+After each batch of replies, tell the user in the conversation which comments you handled, what changed, and which replies ask them a question. Include any conflicts and failed checks you fixed. Then say that the watcher is running again.
