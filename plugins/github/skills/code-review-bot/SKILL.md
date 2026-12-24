@@ -1,6 +1,6 @@
 ---
 name: code-review-bot
-description: Address the user's review comments on a pull request, reply in each comment's thread as the repository's GitHub App bot, and keep watching for more feedback, merge conflicts, and failed GitHub Actions checks. Use when the user says they left comments or feedback on a PR, asks you to reply as a bot, asks you to watch a PR for feedback, or asks you to open the pull requests or questions that wait on them.
+description: Address the user's review comments on a pull request, reply in each comment's thread as the repository's GitHub App bot, and keep watching for more feedback, merge conflicts, and failed GitHub Actions checks. Use when the user says they left comments or feedback on a PR, asks you to reply as a bot, asks you to watch a PR for feedback, asks what to review next, or asks you to open the pull requests or questions that wait on them.
 ---
 
 # Code Review Bot
@@ -146,6 +146,21 @@ While the limit holds, CI results cannot be read and new runs may not start, so 
 - It reports each result with the commit, the command and the failing output, and does not fix anything itself.
 - Order the queue by what the user is waiting on: approved pull requests first, bottom of each stack first.
 - Never push only to trigger CI while limited. When the limit lifts, stop the build owner once its current build ends and go back to CI.
+
+## Choose what the user reviews next
+
+When the user asks what to review next, or for the next batch, offer the pull requests that their approval would let land. Query GitHub for the current state each time instead of relying on an earlier list.
+
+Include a pull request when all of these are true:
+
+- It does not conflict with its base.
+- It has no approval that still holds.
+- It is not waiting on you: every question the user asked is answered, and every change they asked for is pushed.
+- Everything below it in its stack is approved or in the same batch, or it can move below what is not. See "Move ready pull requests ahead of blocked ones".
+
+Put small and uncontroversial ones first, such as added tests, renames and one-line fixes, and keep the pull requests of one stack together, bottom first. Leave out anything over about 1,000 changed lines and offer to split it instead. Don't repeat one from an earlier batch unless it has changed since.
+
+For each, give the link, what it does in one line, and its size. List separately the threads where the bot asked the user something and has no answer yet, because those hold up work too.
 
 ## Open what waits on the user in their browser
 
