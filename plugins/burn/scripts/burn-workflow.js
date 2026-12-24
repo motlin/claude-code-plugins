@@ -145,6 +145,30 @@ const TRACK_SCHEMA =
 			description:
 				"steps outside git to carry out only once this branch is kept, such as deleting a memory the branch moved into the docs; omit when none",
 		},
+		alreadyDone:
+		{
+			type: "array",
+			items:
+			{
+				type: "object",
+				properties:
+				{
+					task:
+					{
+						type: "string",
+						description: "the task's first line, exactly as written after its checkbox",
+					},
+					evidence:
+					{
+						type: "string",
+						description: "the commit that did it, or the code that shows it done",
+					},
+				},
+				required: ["task", "evidence"],
+			},
+			description:
+				"open tasks in .llm/todo.md whose work the base commit already contains; omit when none, and never list a task this branch does",
+		},
 	},
 	required: ["committed", "summary", "evidence", "diffStat", "changesTests", "findings"],
 };
@@ -481,6 +505,73 @@ async function keep(where, outcome, steps, tested)
 	};
 }
 
+const ALREADY_DONE_SCHEMA =
+{
+	type: "object",
+	properties:
+	{
+		marked:
+		{
+			type: "array",
+			items:
+			{
+				type: "string",
+			},
+			description: "first lines of the tasks you marked done",
+		},
+		left:
+		{
+			type: "array",
+			items:
+			{
+				type: "object",
+				properties:
+				{
+					task:
+					{
+						type: "string",
+					},
+					reason:
+					{
+						type: "string",
+					},
+				},
+				required: ["task", "reason"],
+			},
+			description: "tasks you left open, each with what is missing",
+		},
+	},
+	required: ["marked", "left"],
+};
+
+// Work that landed before the run needs no branch, so its tasks are checked
+// off whatever becomes of this one, once a fresh agent confirms the evidence.
+async function closeAlreadyDone(where, tasks)
+{
+	const result = await ask(
+		`A burn track found these open tasks in ${A.repo}/.llm/todo.md and says their work was already done before the run. You have not seen how it decided.
+${tasks.map((t) => `- ${t.task}\n  Evidence: ${t.evidence}`).join("\n")}
+
+Read each task in full, with the lines indented under it, and try to show that part of it is still missing at commit ${A.base}. Work that exists only on another branch has not landed and does not count. When every part is there, mark the task done with the \`markdown-tasks:tasks\` skill's \`task_mark.py\`, passing ${A.repo}/.llm/todo.md, \`--title\` with the task's first line, and \`--reason\` with the evidence you confirmed. Leave a task open when you are not convinced, or when it is no longer marked \`[ ]\`. Change nothing else.`,
+		{
+			label: `already-done:${where.id}`,
+			phase: "Verify",
+			schema: ALREADY_DONE_SCHEMA,
+		},
+	);
+	return (
+		result ||
+		{
+			marked: [],
+			left: tasks.map((t) => (
+			{
+				task: t.task,
+				reason: "the agent checking it died; look at .llm/todo.md to see whether it was marked",
+			})),
+		}
+	);
+}
+
 const CLEANUP_SCHEMA =
 {
 	type: "object",
@@ -577,6 +668,8 @@ async function trackChain(run)
 		...f,
 		track: run.track,
 	}));
+	if (result.alreadyDone && result.alreadyDone.length)
+		outcome.alreadyDone = await closeAlreadyDone(where, result.alreadyDone);
 	if (!result.committed)
 	{
 		return settle(

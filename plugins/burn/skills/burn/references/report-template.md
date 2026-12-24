@@ -47,7 +47,7 @@ Write `REPORT.md` in this shape. Keep every section, writing "None." under a hea
 
 ## Changes outside git
 
-<Every change a track made outside the repository, such as memory files deleted, shrunk or corrected, with the backup path it left. Then each kept branch's `afterKept` steps, saying whether they were done; a step not done still needs doing by hand. Write "None." when nothing changed outside git.>
+<Every change a track made outside the repository, such as memory files deleted, shrunk or corrected, with the backup path it left. Then each kept branch's `afterKept` steps, saying whether they were done; a step not done still needs doing by hand. Then each outcome's `alreadyDone` tasks: those marked done in `.llm/todo.md` because their work had already landed, and those left open with the reason. Write "None." when nothing changed outside git.>
 
 ## Runs not kept
 

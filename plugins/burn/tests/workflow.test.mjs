@@ -390,7 +390,20 @@ test("an empty, refuted, gate-failed or dead run keeps its branch unless it has 
 		{
 			"track:": (label) =>
 				label === "track:code-review-src-a"
-					? empty()
+					?
+						{
+							...empty(),
+							alreadyDone: [
+								{
+									task: "Add the parser",
+									evidence: "commit def456",
+								},
+								{
+									task: "Add the lexer",
+									evidence: "src/lexer.js",
+								},
+							],
+						}
 					: label === "track:coverage-src-b"
 						? null
 						:
@@ -398,6 +411,16 @@ test("an empty, refuted, gate-failed or dead run keeps its branch unless it has 
 								...committed(),
 								afterKept: ["delete ~/memory/a.md"],
 							},
+			"already-done:": () => (
+			{
+				marked: ["Add the parser"],
+				left: [
+					{
+						task: "Add the lexer",
+						reason: "only half built",
+					},
+				],
+			}),
 			"verify:": (label) =>
 				label.startsWith("verify:code-review-src-b")
 					?
@@ -486,6 +509,17 @@ test("an empty, refuted, gate-failed or dead run keeps its branch unless it has 
 	);
 	assert.deepEqual(labels(calls, "gate:"), ["gate:coverage-src-a"]);
 	assert.deepEqual(labels(calls, "after-kept:"), []);
+	assert.deepEqual(labels(calls, "already-done:"), ["already-done:code-review-src-a"]);
+	const alreadyDone = prompt(calls, "already-done:code-review-src-a");
+	assert.match(
+		alreadyDone,
+		/- Add the parser\n {2}Evidence: commit def456\n- Add the lexer\n {2}Evidence: src\/lexer\.js\n/,
+	);
+	assert.match(alreadyDone, /at commit abc123[\s\S]*`task_mark\.py`[\s\S]*\/repo\/\.llm\/todo\.md/);
+	assert.match(
+		prompt(calls, "rank-and-report"),
+		/"alreadyDone": \{\s*"marked": \[\s*"Add the parser"\s*\],\s*"left": \[\s*\{\s*"task": "Add the lexer",\s*"reason": "only half built"/,
+	);
 });
 
 test("a worktree git refuses to remove stays and is reported as unfinished", async () =>
