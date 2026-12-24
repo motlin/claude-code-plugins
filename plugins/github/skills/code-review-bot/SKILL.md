@@ -217,12 +217,34 @@ Most bot replies are reports of finished work, not questions. List the ones that
 
 ## Land approved pull requests
 
-Some users approve a pull request by writing "LGTM" as a conversation comment rather than submitting an approving review. Treat that comment as approval of the pull request's content at the moment it was written.
+Some users approve a pull request by writing "LGTM", as a conversation comment or as the summary of a review, rather than submitting an approving review. Treat it as approval of the pull request's content at the moment it was written.
 
-- When you change an approved pull request's content, delete the user's LGTM comment and tell the user in the conversation what changed. A rebase that leaves the patch identical (same `git patch-id --stable`) keeps the approval; any other change, including a conflict resolution or a re-recorded file, removes it. Never write an LGTM on the user's behalf.
 - Merge an approved pull request once it is at the bottom of its stack, its required checks are green, and its branch is up to date with the base. Then rebase what is stacked above it.
 - When the base requires branches to be up to date, every merge puts the other open pull requests behind, and each needs a new CI run before it can merge. Put the approved pull requests in one stack, bottom first, so they land together in one CI run. Keep unapproved pull requests above the approved ones.
 - When a required check fails for a transient reason, such as a rate limit or a runner error, re-run the failed jobs with `gh run rerun <run-id> --failed`, and look for the cause in parallel.
+
+### Decide whether an approval still holds
+
+An approval covers the lines the user read. After every push to an approved pull request, compare its patch with the approved one before deciding anything. Compare without context lines, because a rebase can change those while every added and removed line stays the same:
+
+```bash
+git diff -U0 <approved-base> <approved-head> | git patch-id --stable
+git diff -U0 <new-base> <new-head> | git patch-id --stable
+```
+
+The approved head is the one the pull request had when the user approved it. When the ids differ, read what differs with `git range-diff <approved-base>..<approved-head> <new-base>..<new-head>`.
+
+The approval holds when:
+
+- the ids are the same;
+- the only difference is in files that CI generates or re-records;
+- the only difference is a line that dropped out because an approved pull request that landed earlier already made the same change.
+
+In the last two cases, tell the user in the conversation what changed. Any other difference ends the approval, however small, including a rename, a formatting fix, or a conflict resolution that changes a line. Then:
+
+- Delete the user's LGTM comment when you push the change, not later, and tell the user in the conversation what changed. A deleted comment cannot be restored, so delete it only after comparing the patches yourself, never on another agent's word.
+- GitHub cannot delete a submitted review, so when the LGTM is in one, tell the user that it no longer holds.
+- Never write an LGTM on the user's behalf.
 
 ### Land everything while the user is away
 
@@ -230,7 +252,7 @@ When the user is about to go offline, or the computer may sleep, set up the appr
 
 GitHub refuses auto-merge on stacked pull requests ("Auto-merge is not supported for stacked pull requests"), so land the whole stack through its top pull request:
 
-- Pick only pull requests with the user's LGTM that you expect to pass CI. Leave out any that conflict or whose patch would change.
+- Pick only pull requests with the user's LGTM that you expect to pass CI. Leave out any that conflict or whose approval would not hold after the rebase.
 - Rebase them into one line of commits on the base branch, test the top commit locally, and dissolve the stack with `gh stack unstack <stack-number>`.
 - Change the top pull request's base to the base branch before pushing. Changing it afterwards starts a second run on the same commit, the two cancel each other, and the cancelled required check blocks the merge.
 - Push the top branch, then turn on auto-merge with the GraphQL mutation `enablePullRequestAutoMerge`. Don't use `gh pr merge --auto`, which merges immediately when nothing blocks the pull request.
