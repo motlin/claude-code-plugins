@@ -261,6 +261,17 @@ In the last two cases, tell the user in the conversation what changed. Any other
 - GitHub cannot delete a submitted review, so when the LGTM is in one, tell the user that it no longer holds.
 - Never write an LGTM on the user's behalf.
 
+### Move ready pull requests ahead of blocked ones
+
+A pull request that will not land soon holds up everything stacked above it. That happens when the user asks for a rewrite, says they dislike the approach, or approves a pull request that sits above unapproved ones. Before starting on the blocked one, look at what is above it:
+
+- Find the pull requests that don't depend on it. Try each one with `git rebase --onto <base-of-blocked> <head-of-the-one-beneath-it> <its-head-sha>`, which leaves its branch alone because it is given a commit. A clean rebase is not enough, because the code may still use something the blocked pull request adds, so also build it and run its tests without the blocked one.
+- Move the independent ones below it, with the approved ones at the bottom, then restack the rest.
+- When only part of a pull request is blocked or controversial, offer to split off the rest so that it can land first.
+- Check each approval as described in "Decide whether an approval still holds".
+
+Tell the user the new order and which pull requests stayed above the blocked one because they depend on it.
+
 ### Land everything while the user is away
 
 When the user is about to go offline, or the computer may sleep, set up the approved pull requests so that GitHub merges them without this session. Do this without waiting to be asked, once the user has put you in charge of merging, and tell them what will land.
