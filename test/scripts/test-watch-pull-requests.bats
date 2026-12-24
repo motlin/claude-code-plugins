@@ -40,7 +40,13 @@ comment() {
 
 # pull <author> <head> <mergeable> <failed-count> <cancelled-count>
 pull() {
-    printf '{"data":{"repository":{"pullRequests":{"nodes":[{"number":5,"url":"https://example.com/pull/5","author":{"login":"%s"},"headRefOid":"%s","baseRefName":"main","mergeable":"%s","commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"checkRunCountsByState":[{"state":"FAILURE","count":%s},{"state":"CANCELLED","count":%s}],"statusContextCountsByState":[]}}}}]}}]}}}}\n' "$1" "$2" "$3" "$4" "$5"
+    printf '{"data":{"repository":{"pullRequests":{"nodes":[{"number":5,"url":"https://example.com/pull/5","author":{"login":"%s"},"headRefOid":"%s","baseRefName":"main","mergeable":"%s","reviews":{"nodes":[]},"commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"checkRunCountsByState":[{"state":"FAILURE","count":%s},{"state":"CANCELLED","count":%s}],"statusContextCountsByState":[]}}}}]}}]}}}}\n' "$1" "$2" "$3" "$4" "$5"
+}
+
+# review <author> <state> <submitted-at> <body>
+review() {
+    pull alice aaa MERGEABLE 0 0 | jq -c --arg author "$1" --arg state "$2" --arg submitted "$3" --arg body "$4" \
+        '.data.repository.pullRequests.nodes[0].reviews.nodes = [{url: "https://example.com/review", state: $state, submittedAt: (if $submitted == "" then null else $submitted end), body: $body, author: {login: $author}}]'
 }
 
 watch_pull_requests() {
@@ -67,6 +73,46 @@ Rename this
     watch_pull_requests
     [ "$status" -ne 0 ]
     [ "$output" = "" ]
+}
+
+@test "watch-pull-requests reports the user's new review summaries once" {
+    review alice PENDING '' 'Not submitted yet' >"$BATS_TEST_TMPDIR/pulls-1"
+    review alice COMMENTED '2020-01-02T00:00:00Z' 'Split this up' >"$BATS_TEST_TMPDIR/pulls-2"
+    review alice COMMENTED '2020-01-02T00:00:00Z' 'Split this up' >"$BATS_TEST_TMPDIR/pulls-3"
+
+    watch_pull_requests
+    [ "$status" -eq 0 ]
+    [ "$output" = "review https://example.com/review COMMENTED 2020-01-02T00:00:00Z
+Split this up
+---" ]
+    [ "$(polls)" = 2 ]
+
+    watch_pull_requests
+    [ "$status" -ne 0 ]
+    [ "$output" = "" ]
+}
+
+@test "watch-pull-requests reports an approving review without a summary" {
+    review alice APPROVED '2020-01-02T00:00:00Z' '' >"$BATS_TEST_TMPDIR/pulls-1"
+
+    watch_pull_requests
+
+    [ "$status" -eq 0 ]
+    [ "$output" = "review https://example.com/review APPROVED 2020-01-02T00:00:00Z
+
+---" ]
+}
+
+@test "watch-pull-requests ignores other people's reviews, old ones, and ones that only hold inline comments" {
+    review bob APPROVED '2020-01-02T00:00:00Z' 'Nice' >"$BATS_TEST_TMPDIR/pulls-1"
+    review alice APPROVED '2019-01-02T00:00:00Z' 'Old' >"$BATS_TEST_TMPDIR/pulls-2"
+    review alice COMMENTED '2020-01-02T00:00:00Z' '' >"$BATS_TEST_TMPDIR/pulls-3"
+
+    watch_pull_requests
+
+    [ "$status" -ne 0 ]
+    [ "$output" = "" ]
+    [ "$(polls)" = 3 ]
 }
 
 @test "watch-pull-requests reports a conflict once until it is resolved" {

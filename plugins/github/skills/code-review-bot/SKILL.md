@@ -23,12 +23,11 @@ Start the watcher in the background before reading any comments, so that nothing
 It polls once a minute and exits as soon as there is something new, printing each item:
 
 - `comment`: the user wrote an inline or conversation comment on any pull request in the repository, merged and closed ones included.
+- `review`: the user submitted a review of an open pull request, with a summary or a verdict such as `APPROVED`. A review that only holds inline comments is reported as those comments.
 - `conflict`: one of the user's open pull requests conflicts with its base branch.
 - `failure`: a check failed on one of the user's open pull requests. Cancelled checks don't count.
 
 Keep the state file outside the repository, such as in the session's scratch directory, and pass the same file every time. It records what was already reported, so nothing is reported twice or missed between runs. Every time the watcher exits with news, start it again before handling what it printed. If it exits with an error, find the cause before starting it again.
-
-The watcher does not see the text of a submitted review. Read reviews whenever you read a pull request's comments.
 
 Keep watching until the user says to stop. A pull request that is merged or closed drops out of the conflict and check reports by itself.
 

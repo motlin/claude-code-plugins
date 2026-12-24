@@ -4,16 +4,19 @@
 #
 # Polls once a minute, and exits 0 after printing what is new:
 #   comment <id> <url> <path>:<line> <created-at>, then the body and a --- line
+#   review <url> <state> <submitted-at>, then the summary and a --- line
 #   conflict <url> with <base-branch>
 #   failure <url> at <head-sha>
 #
 # Comments count when the user wrote them, on any pull request, open or not.
+# Reviews count when the user submitted them on an open pull request, with a
+# summary or a verdict; one that only holds inline comments shows up as those.
 # Conflicts and failed checks count on the user's open pull requests. Cancelled
 # checks are not failures, although GitHub's own rollup state says they are.
 #
 # The state file records what was reported, so running this again with the same
-# file reports only what is new. Without one, comments count from now on, and
-# conflicts and failures that already exist are reported right away.
+# file reports only what is new. Without one, comments and reviews count from
+# now on, and conflicts and failures that already exist are reported right away.
 
 set -Eeuo pipefail
 
@@ -34,6 +37,7 @@ pulls_query='query($owner: String!, $name: String!, $endCursor: String) {
             nodes {
                 number url headRefOid baseRefName mergeable
                 author { login }
+                reviews(last: 20) { nodes { url state body submittedAt author { login } } }
                 commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 1) {
                     checkRunCountsByState { state count }
                     statusContextCountsByState { state count }
@@ -52,6 +56,12 @@ find_news='
         | map(select(.user.login == $user and .created_at >= $state.since))
         | map(select(.id as $id | $state.comments | index($id) | not))
         | sort_by(.created_at)) as $comments
+    | (.[3]
+        | map(.reviews.nodes[])
+        | map(select(.author.login == $user and .state != "PENDING" and .submittedAt >= $state.since))
+        | map(select(.body != "" or .state != "COMMENTED"))
+        | map(select(.url as $url | $state.comments | index($url) | not))
+        | sort_by(.submittedAt)) as $reviews
     | (.[3] | map(select(.author.login == $user))) as $pulls
     | ($pulls | map(
         . as $pull
@@ -66,11 +76,12 @@ find_news='
     | {
         state: {
             since: $state.since,
-            comments: ($state.comments + ($comments | map(.id))),
+            comments: ($state.comments + ($comments | map(.id)) + ($reviews | map(.url))),
             problems: (($problems | map(.key)) + ($state.problems - ($state.problems - $undecided)))
         },
         news: (
             ($comments | map("comment \(.id) \(.html_url) \(if .path then "\(.path):\(.line // .original_line)" else "conversation" end) \(.created_at)\n\(.body)\n---"))
+            + ($reviews | map("review \(.url) \(.state) \(.submittedAt)\n\(.body)\n---"))
             + ($problems | map(select(.key as $key | $state.problems | index($key) | not) | .text))
         )
     }'
