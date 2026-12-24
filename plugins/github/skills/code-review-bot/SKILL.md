@@ -56,12 +56,34 @@ Investigate before replying. For example, when the user asks why the code doesn'
 
 ## Handle conflicts and failed checks
 
-Handle these without waiting for the user to notice them. Before asking the user to review a pull request, check that it has no conflict and no failed check.
+Handle these without waiting for the user to notice them. Conflicts come first: the user can review a pull request whose CI is red, running or cancelled, but not one that conflicts with its base. A conflict at the bottom of a stack holds up every pull request above it.
 
-- A conflict: rebase the pull request onto its base branch, resolve the conflicts with the `git:conflicts` skill, run the `build:precommit` skill, and push with `git push --force-with-lease`. Then rebase every pull request stacked above it. When a merge caused the conflict, the pull requests that were stacked on the merged one usually need the same.
+- A conflict: rebase the pull request onto its base branch, resolve the conflicts with the `git:conflicts` skill, run the `build:precommit` skill, and push with `git push --force-with-lease`. Then rebase every pull request stacked above it in the same round. When a merge caused the conflict, the pull requests that were stacked on the merged one usually need the same.
 - A failed check: read the failing job's log and fix the cause as the `github:gha` skill describes. Commit the fix as a fixup of the commit that caused it.
 
-Resolving a conflict can change what the user approved, so follow the approval rules under "Land approved pull requests". When a resolution needs a decision that only the user can make, stop the rebase and ask.
+When resolving a conflict:
+
+- Read what the commit on the base changed, and keep the intent of both sides.
+- Never merge a generated or recorded file by hand. Take the base's side and regenerate it, locally with the narrowest test that writes it, or through CI when only a full build can.
+- Stop the rebase and ask when the resolution needs a decision that only the user can make, for example because the base changed the design the pull request builds on or already contains its change.
+- Resolving a conflict can change what the user approved, so follow the approval rules under "Land approved pull requests".
+
+GitHub computes `mergeable` lazily and often answers `UNKNOWN`. Before asking the user to review pull requests, and after restacking, check them with local test merges, which touch no worktree:
+
+```bash
+git fetch origin
+gh pr list --state open --limit 300 --json number,headRefName,baseRefName \
+    --jq '.[] | "\(.number) \(.headRefName) \(.baseRefName)"' |
+while read -r number head base; do
+    result=0
+    git merge-tree --write-tree "origin/$base" "origin/$head" >/dev/null 2>&1 || result=$?
+    case "$result" in
+        0) ;;
+        1) echo "#$number conflicts with $base" ;;
+        *) echo "#$number could not be checked" ;;
+    esac
+done
+```
 
 ## Reply as the bot
 
