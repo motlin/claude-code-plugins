@@ -376,6 +376,11 @@ class UnblockTest(TaskFileTest):
             self.assertEqual(run(task_unblock, self.dir), (1, '', 'Error: disk full\n'))
         self.assertEqual(self.files(), {'2025-11-19-todo.md': archive})
 
+    def test_usage_error_exits_1(self):
+        self.assertEqual(run(task_unblock, self.dir, '--bogus'), (
+            1, '', 'usage: task_unblock.py [-h] [--dry-run] [directory]\n'
+                   'task_unblock.py: error: unrecognized arguments: --bogus\n'))
+
     def test_missing_directory_exits_1(self):
         missing = self.dir / 'missing'
 

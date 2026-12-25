@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 
-import argparse
 import glob
 import os
 import sys
 
 from task_blocks import (
+    TaskArgumentParser,
     block_text,
     describe_blocked,
     join_sections,
@@ -87,7 +87,7 @@ def unblock_tasks(llm_dir, dry_run):
 
 
 def main():
-    parser = argparse.ArgumentParser(
+    parser = TaskArgumentParser(
         description="Move blocked [!] tasks out of archived task lists and back into todo.md"
     )
     parser.add_argument(

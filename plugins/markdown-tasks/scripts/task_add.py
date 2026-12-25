@@ -3,7 +3,8 @@
 import sys
 import os
 import subprocess
-import argparse
+
+from task_blocks import TaskArgumentParser
 
 
 def find_git_root(start_path):
@@ -113,7 +114,7 @@ def add_task(filename, description):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Add a task to the task list")
+    parser = TaskArgumentParser(description="Add a task to the task list")
     parser.add_argument("filename", help="File containing tasks")
     parser.add_argument("description", help="Task description")
 

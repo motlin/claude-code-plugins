@@ -39,6 +39,19 @@ setup() {
   [ "$output" = "Error: --index 3 is out of range; 2 incomplete tasks" ]
 }
 
+@test "task_add.py appends the task, prints it, and exits 1 without a description" {
+  printf -- '- [ ] First task\n' >"$TODO"
+
+  run python "$SCRIPTS_DIR/task_add.py" "$TODO" "$(printf 'Second task\n  Second context')"
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf -- '- [ ] Second task\n  Second context')" ]
+  [ "$(cat "$TODO")" = "$(printf -- '- [ ] First task\n\n- [ ] Second task\n  Second context')" ]
+
+  run python "$SCRIPTS_DIR/task_add.py" "$TODO"
+  [ "$status" -eq 1 ]
+  [ "$output" = "$(printf 'usage: task_add.py [-h] filename description\ntask_add.py: error: the following arguments are required: description')" ]
+}
+
 @test "task_unblock.py recovers blocked tasks and exits 1 without the directory" {
   printf -- '- [x] Finished task\n- [!] Blocked task\n' >"$LLM_DIR/2025-11-19-todo.md"
 
