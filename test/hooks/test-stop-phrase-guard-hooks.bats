@@ -114,3 +114,10 @@ setup() {
   decision=$(echo "$output" | jq --raw-output '.decision')
   [ "$decision" = "block" ]
 }
+
+@test "stop-phrase-guard blocks on a phrase at the start of a message larger than a pipe holds" {
+  input=$(jq --null-input '{stop_hook_active: false, last_assistant_message: ("That test failure is pre-existing.\n" + ("filler\n" * 20000))}')
+  run "$SCRIPT" <<<"$input"
+  [ "$status" -eq 0 ]
+  [ "$(jq --raw-output '.decision' <<<"$output")" = "block" ]
+}

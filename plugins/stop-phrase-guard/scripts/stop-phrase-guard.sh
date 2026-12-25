@@ -84,7 +84,7 @@ for entry in "${VIOLATIONS[@]}"; do
     pattern="${entry%%|*}"
     correction="${entry#*|}"
 
-    if echo "$message" | grep -iq "$pattern"; then
+    if grep -iq "$pattern" <<<"$message"; then
         jq --null-input --arg reason "STOP HOOK VIOLATION: $correction" '{
             decision: "block",
             reason: $reason
