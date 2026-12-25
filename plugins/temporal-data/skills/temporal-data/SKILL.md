@@ -211,7 +211,7 @@ WHERE id = 'node-1' AND system_to = '9999-12-31 23:59:59';
 
 When syncing from an external source into a temporal cache, implement all three legs:
 
-```
+```text
 External Source         Cache (temporal)
 +-------------+         +-------------+
 | A (updated) |         | A (old)     |  <- LEG 1: Update

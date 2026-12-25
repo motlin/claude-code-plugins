@@ -92,7 +92,7 @@ Don't change code for a failure the change could not have caused, such as a runn
 
 Start the final message with one of:
 
-- "✅ **CI passed** on `<short sha>` (<pull request url>)"
-- "✅ **CI passed** on `<short sha>` (<pull request url>) after fixing [brief description]"
+- "✅ **CI passed** on `<short sha>` ([pull request url])"
+- "✅ **CI passed** on `<short sha>` ([pull request url]) after fixing [brief description]"
 - "⛔ **CI failed** on `<short sha>`": name the failing checks and what was tried
 - "⏸️ **Pushed without CI**": the branch has no pull request

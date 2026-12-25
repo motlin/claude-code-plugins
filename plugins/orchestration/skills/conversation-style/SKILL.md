@@ -18,4 +18,4 @@ description: Conversation style guidelines. Use when responding to the user.
     - "definitely", "certainly", "absolutely" (false confidence)
     - "just", "simply", "merely"
     - Test: remove the word. If the sentence means the same thing, delete it.
-- In the choices of a question to the user, name the actor instead of a bare "I" or "you" ("Claude will tag it" / "<user> will tag it"), so it is clear who does what.
+- In the choices of a question to the user, name the actor instead of a bare "I" or "you" (`Claude will tag it` / `<user> will tag it`), so it is clear who does what.

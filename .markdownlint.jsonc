@@ -67,7 +67,6 @@
 	"MD012": false,
 
 	// MD013/line-length : Line length : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md013.md
-	// Disabled: instruction prose often carries exact commands, schemas, and prompt clauses whose forced wrapping reduces readability.
 	"MD013": false,
 
 	// MD014/commands-show-output : Dollar signs used before commands without showing output : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md014.md
@@ -128,8 +127,11 @@
 	"MD028": true,
 
 	// MD029/ol-prefix : Ordered list item prefix : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md029.md
-	// Disabled: ordered lists in instruction files are sometimes interrupted by sub-sections and deliberately resume with a non-sequential prefix.
-	"MD029": false,
+	"MD029":
+	{
+		// List style
+		"style": "one_or_ordered",
+	},
 
 	// MD030/list-marker-space : Spaces after list markers : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md030.md
 	"MD030":
@@ -155,8 +157,11 @@
 	"MD032": true,
 
 	// MD033/no-inline-html : Inline HTML : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md033.md
-	// Disabled: this repo authors LLM prompts containing XML-ish tags (<instructions>, <example>, <branch-name>) that are not real HTML and are intentional.
-	"MD033": false,
+	"MD033":
+	{
+		// Allowed elements
+		"allowed_elements": [],
+	},
 
 	// MD034/no-bare-urls : Bare URL used : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md034.md
 	"MD034": true,
@@ -169,32 +174,37 @@
 	},
 
 	// MD036/no-emphasis-as-heading : Emphasis used instead of a heading : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md036.md
-	// Disabled: LLM instruction files commonly use **Task N:** style bold pseudo-headings to scope sections without affecting the TOC.
-	"MD036": false,
+	"MD036":
+	{
+		// Punctuation characters
+		"punctuation": ".,;:!?。，；：！？",
+	},
 
 	// MD037/no-space-in-emphasis : Spaces inside emphasis markers : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md037.md
 	"MD037": true,
 
 	// MD038/no-space-in-code : Spaces inside code span elements : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md038.md
-	// Disabled: code spans routinely contain trailing-space arguments like `/rename ` to preserve exact command syntax.
-	"MD038": false,
+	"MD038": true,
 
 	// MD039/no-space-in-links : Spaces inside link text : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md039.md
 	"MD039": true,
 
 	// MD040/fenced-code-language : Fenced code blocks should have a language specified : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md040.md
-	// Disabled: generic CLI output, tree listings, and verbatim transcripts have no accurate syntax-highlighting language.
-	"MD040": false,
+	"MD040":
+	{
+		// List of languages
+		"allowed_languages": [],
+		// Require language only
+		"language_only": false,
+	},
 
 	// MD041/first-line-heading/first-line-h1 : First line in a file should be a top-level heading : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md041.md
-	// Disabled: agent, command, and skill instruction files begin with required YAML frontmatter rather than a Markdown heading.
 	"MD041": false,
 
 	// MD042/no-empty-links : No empty links : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md042.md
 	"MD042": true,
 
 	// MD043/required-headings : Required heading structure : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md043.md
-	// Disabled: README, command, agent, and skill files do not share one required heading structure.
 	"MD043": false,
 
 	// MD044/proper-names : Proper names should have the correct capitalization : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md044.md
@@ -212,8 +222,11 @@
 	"MD045": true,
 
 	// MD046/code-block-style : Code block style : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md046.md
-	// Disabled: some files legitimately mix fenced blocks for examples and indented blocks for embedded quoted content.
-	"MD046": false,
+	"MD046":
+	{
+		// Block style
+		"style": "consistent",
+	},
 
 	// MD047/single-trailing-newline : Files should end with a single newline character : https://github.com/DavidAnson/markdownlint/blob/v0.34.0/doc/md047.md
 	"MD047": true,
@@ -284,6 +297,9 @@
 	"MD056": true,
 
 	// MD060/table-column-style : Table column style : https://github.com/DavidAnson/markdownlint/blob/main/doc/md060.md
-	// Disabled: oxfmt pads empty table cells in a form that MD060 rejects.
+	// Disabled: conflicts with oxfmt, which pads empty table cells as `|  |`
+	// (one space each side of empty content). No MD060 style accepts that —
+	// `compact` wants `| |` — so the rule fights the formatter on every run.
+	// oxfmt already enforces consistent table formatting, making MD060 redundant.
 	"MD060": false,
 }

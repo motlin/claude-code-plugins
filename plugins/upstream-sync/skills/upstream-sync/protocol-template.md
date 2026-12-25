@@ -34,7 +34,7 @@ Investigations run ONE AT A TIME because they share the browser. Each agent:
 
 ## Feature file template
 
-```
+```markdown
 # <Feature name>
 Slug: <slug> · Status: done · Investigated: <date>
 Upstream location: <where in UI / how to reach it>

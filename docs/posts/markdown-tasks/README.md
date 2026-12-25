@@ -52,7 +52,7 @@ The plugin provides seven workflows, each invoked as `/markdown-tasks:<name>` an
 
 Add a single task to your task list. Provide a description and Claude will expand it with implementation context.
 
-```
+```text
 /add-one-task Add automated screenshot capture for plugin documentation
 ```
 
@@ -106,7 +106,7 @@ Find all TODO and TASK comments in your codebase and add them to the task list:
 
 Recover blocked tasks. `/do-all-tasks` marks a failing task `[!]` and moves on, and archiving carries those tasks into the next task list still blocked. Nothing retries them on its own, so they accumulate quietly across runs:
 
-```
+```text
 /markdown-unblock-tasks
 ```
 
