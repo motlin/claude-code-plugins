@@ -13,7 +13,7 @@ ERRORS=""
 
 git diff --ignore-submodules --quiet || ERRORS+="- Working tree has uncommitted changes\n"
 git diff --ignore-submodules --staged --quiet || ERRORS+="- Index has staged changes\n"
-git status --porcelain --ignore-submodules | grep -q '^??' && ERRORS+="- Untracked files exist\n" || true
+grep -q '^??' < <(git status --porcelain --ignore-submodules) && ERRORS+="- Untracked files exist\n" || true
 
 if [ -n "$ERRORS" ]; then
     echo "Local modifications found:"

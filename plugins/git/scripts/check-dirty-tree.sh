@@ -17,7 +17,7 @@ if ! git diff --ignore-submodules --staged --quiet 2>/dev/null; then
     reasons+=("Staged changes have not been committed.")
 fi
 
-if git status --porcelain --ignore-submodules 2>/dev/null | grep -q '^??'; then
+if grep -q '^??' < <(git status --porcelain --ignore-submodules 2>/dev/null); then
     reasons+=("Untracked files exist.")
 fi
 

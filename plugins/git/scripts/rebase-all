@@ -44,7 +44,7 @@ do
 
     # Skip branches checked out in other worktrees
     current_branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
-    if [ "$branch" != "$current_branch" ] && git worktree list 2>/dev/null | grep -q "\[$branch\]"; then
+    if [ "$branch" != "$current_branch" ] && grep -q "\[$branch\]" < <(git worktree list 2>/dev/null); then
         echo "[${current}/${total}] Skipping branch $branch as it is currently checked out in another worktree"
         continue
     fi
