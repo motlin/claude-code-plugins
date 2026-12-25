@@ -8,12 +8,12 @@ codex_marketplace := "motlin-claude-code-plugins"
 default:
     @just --list --unsorted
 
-# Install pinned tools
+# mise install
 [group('setup')]
 install:
     mise install
 
-# ✓ Run automated tests for plugin hooks
+# ./test/run-tests.sh
 test: install
     ./test/run-tests.sh
 
@@ -36,7 +36,7 @@ format: install
     shfmt -d -i 4 -ci {{ formatted_shell_scripts }}
     oxfmt-next-line --check
 
-# Run configured pre-commit hooks on every tracked file
+# pre-commit run --all-files
 pre-commit: install
     pre-commit run --all-files
 
