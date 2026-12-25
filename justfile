@@ -13,9 +13,11 @@ default:
 install:
     mise install
 
+_test quick: install
+    {{ if quick == "true" { "true" } else { "./test/run-tests.sh" } }}
+
 # ./test/run-tests.sh
-test: install
-    ./test/run-tests.sh
+test: (_test "")
 
 # Measure plugins/code and plugins/markdown-tasks unittest coverage into coverage/lcov.info, the report coverage_baseline.py reads
 coverage: install
@@ -42,8 +44,7 @@ pre-commit: install
 
 # Run all pre-commit checks
 [arg("quick", long, value="true", help="Skip tests")]
-verify quick="": format lint pre-commit
-    {{ if quick != "true" { "just test" } else { "true" } }}
+verify quick="": format lint pre-commit (_test quick)
     @echo "All pre-commit checks passed!"
 
 # Deprecated alias for `verify`
