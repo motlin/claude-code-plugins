@@ -36,6 +36,33 @@ EOF
     'set-option -wq -t @test-session:@test-window @claude_indicator $' ]
 }
 
+@test "every script acts on the window that holds the agent's pane" {
+  mock_bin="$BATS_TEST_TMPDIR/tmux-bin"
+  mkdir -p "$mock_bin"
+  cat >"$mock_bin/tmux" <<'EOF'
+#!/bin/bash
+if [ "$1" = "display-message" ]; then
+  echo '@test-session:@test-window'
+else
+  printf '%s\n' "$*" >>"$TMUX_TEST_LOG"
+fi
+EOF
+  chmod +x "$mock_bin/tmux"
+  test_json=$(create_test_json "/test/directory" "Bash" '{"prompt": "/rename test-name"}')
+  for script in update-tmux-title.sh rename-tmux-window.sh clear-tmux-title.sh; do
+    env \
+      PATH="$mock_bin:$PATH" \
+      TMUX="test" \
+      TMUX_PANE="%0" \
+      TMUX_TEST_LOG="$BATS_TEST_TMPDIR/tmux.log" \
+      "$PROJECT_ROOT/plugins/tmux-titles/scripts/$script" "✻" <<<"$test_json"
+  done
+  [ "$(cat "$BATS_TEST_TMPDIR/tmux.log")" = \
+    'set-option -wq -t @test-session:@test-window @claude_indicator ✻
+rename-window -t @test-session:@test-window test-name
+set-option -wqu -t @test-session:@test-window @claude_indicator' ]
+}
+
 @test "update-for-tool-hook.sh exits early when TMUX_PANE not set" {
   test_json=$(create_test_json "/tmp/test" "Bash")
   run env -u TMUX_PANE TMUX="test" \

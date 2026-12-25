@@ -4,13 +4,8 @@ set -Eeuo pipefail
 
 json=$(cat)
 
-if [ -z "${TMUX:-}" ]; then
-    exit 0
-fi
-
-if [ -z "${TMUX_PANE:-}" ]; then
-    exit 0
-fi
+# shellcheck source=plugins/tmux-titles/scripts/resolve-tmux-target.sh
+source "$(dirname "${BASH_SOURCE[0]}")/resolve-tmux-target.sh"
 
 prompt=$(echo "$json" | jq --raw-output '.prompt')
 
@@ -21,11 +16,6 @@ fi
 name="${prompt#/rename }"
 
 if [ -z "$name" ]; then
-    exit 0
-fi
-
-target=$(tmux display-message -p -t "$TMUX_PANE" "#{session_id}:#{window_id}" 2>/dev/null || echo "")
-if [ -z "$target" ]; then
     exit 0
 fi
 
