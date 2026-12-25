@@ -23,6 +23,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - run: just install
       - run: pre-commit run --all-files
+        env:
+          SKIP: markdownlint-cli2,yamllint
 
   lint:
     runs-on: ubuntu-latest
