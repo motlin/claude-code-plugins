@@ -1,15 +1,15 @@
 {
 	"braceStyle": "next-line",
-	"semi": true,
-	"singleQuote": false,
 	"useTabs": true,
 	"tabWidth": 4,
 	"printWidth": 120,
+	"proseWrap": "never",
+	"embeddedLanguageFormatting": "off",
+	"semi": true,
+	"singleQuote": false,
 	"bracketSpacing": false,
 	"trailingComma": "all",
 	"arrowParens": "always",
-	"proseWrap": "never",
-	"embeddedLanguageFormatting": "off",
 	"overrides": [
 		{
 			"files": [".yamllint.yaml", "**/*.yaml", "**/*.yml"],
