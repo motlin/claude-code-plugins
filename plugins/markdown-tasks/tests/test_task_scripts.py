@@ -1,7 +1,8 @@
-"""In-process contracts for task_mark, task_get, task_unblock and task_archive.
+"""In-process contracts for task_add, task_mark, task_get, task_unblock and task_archive.
 
-Each test runs a script's main() with a patched sys.argv and checks its exit
-status, stdout, stderr and the exact file contents it leaves behind.
+Each test runs a script's main() with a patched sys.argv, or task_add's
+add_task(), and checks its exit status, stdout, stderr and the exact file
+contents it leaves behind.
 test/scripts/test-task-scripts.bats keeps one subprocess smoke test per script.
 """
 import contextlib
@@ -17,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 
+import task_add  # noqa: E402
 import task_archive  # noqa: E402
 import task_get  # noqa: E402
 import task_mark  # noqa: E402
@@ -67,6 +69,35 @@ class TaskFileTest(unittest.TestCase):
 
     def files(self):
         return {path.name: path.read_text() for path in sorted(self.dir.iterdir())}
+
+
+class AddTest(TaskFileTest):
+    def add(self, todo, description):
+        """Run add_task(), since task_add has no main(), and return (stdout, stderr)."""
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            task_add.add_task(str(todo), description)
+        return stdout.getvalue(), stderr.getvalue()
+
+    def test_excludes_the_list_from_git_and_warns_when_it_is_already_tracked(self):
+        no_user_config = {'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1'}
+        self.enterContext(mock.patch.dict(os.environ, no_user_config))
+        subprocess.run(['git', 'init', '--quiet', self.dir], check=True)
+        exclude = self.write('.git/info/exclude', '*.log')
+        todo = self.dir / '.llm' / 'todo.md'
+
+        self.assertEqual(self.add(todo, 'First task'), ('- [ ] First task\n', ''))
+        self.assertEqual(exclude.read_text(), '*.log\n/.llm\n')
+
+        self.assertEqual(self.add(todo, 'Second task'), ('- [ ] Second task\n', ''))
+        self.assertEqual(exclude.read_text(), '*.log\n/.llm\n')
+
+        subprocess.run(['git', '-C', self.dir, 'add', '--force', todo], check=True)
+        self.assertEqual(self.add(todo, 'Third task'), (
+            '- [ ] Third task\n',
+            f'Warning: {todo} is tracked by git and cannot be excluded. Run: git rm --cached {todo}\n'))
+        self.assertEqual(exclude.read_text(), '*.log\n/.llm\n')
+        self.assertEqual(todo.read_text(), '- [ ] First task\n\n- [ ] Second task\n\n- [ ] Third task\n')
 
 
 class MarkTest(TaskFileTest):

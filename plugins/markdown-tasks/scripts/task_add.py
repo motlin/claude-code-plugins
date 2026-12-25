@@ -60,17 +60,18 @@ def add_to_git_exclude(filename):
 
     llm_relative = "/.llm"
 
+    content = ""
+
     if os.path.exists(exclude_file):
         with open(exclude_file, "r") as file:
             content = file.read()
-            if llm_relative in content.splitlines():
-                return True
+
+    if llm_relative in content.splitlines():
+        return True
 
     with open(exclude_file, "a") as file:
-        if os.path.getsize(exclude_file) > 0:
-            content = open(exclude_file, "r").read()
-            if not content.endswith("\n"):
-                file.write("\n")
+        if content and not content.endswith("\n"):
+            file.write("\n")
         file.write(f"{llm_relative}\n")
 
     return True
