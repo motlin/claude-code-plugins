@@ -117,7 +117,7 @@ From a local checkout, use `.` as the repository. This installs skills only, not
 
 Run `just` to list every recipe. The ones you need most:
 
-- `just install` installs the tools pinned in `mise.toml`.
+- `just install` installs the tools pinned in `.mise/config.toml`.
 - `just verify` runs `just format`, `just lint`, `just pre-commit`, and `just test`; `just verify --quick` skips the tests.
 - `just format` checks Justfile, shell, and oxfmt formatting without rewriting files.
 - `just pre-commit` runs every configured pre-commit hook on all tracked files.

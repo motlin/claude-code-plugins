@@ -19,7 +19,7 @@ script_dir="$(command cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # One bats run over both directories, so every file shares one job pool. Most of
 # the suite's wall time is spent waiting on spawned processes, so it runs one job
 # per CPU, across files and within them. Bats needs a parallel binary for that;
-# rush is pinned in mise.toml because GNU parallel has no mise backend.
+# rush is pinned in .mise/config.toml because GNU parallel has no mise backend.
 mise exec -- bats \
     --jobs "$(getconf _NPROCESSORS_ONLN)" \
     --parallel-binary-name rush \
