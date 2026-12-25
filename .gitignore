@@ -1,7 +1,7 @@
 # See https://help.github.com/ignore-files/ for more about ignoring files.
 
 # dependencies
-/node_modules/
+/node_modules
 
 # testing
 /coverage
@@ -31,7 +31,7 @@ yarn-error.log*
 __pycache__/
 
 # Local documentation and context
-/.llm/
+.llm/
 /.claude/*
 !/.claude/commands/
 !/.claude/includes/
