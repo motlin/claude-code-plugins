@@ -11,7 +11,7 @@ pre-commit = "4.7.0"
 # here, since mise refuses a python3 shim that resolves back to itself.
 # Stay on 3.12, so the checks reject syntax that breaks plugin users on an older python3.
 python = "3.12.16"
-shellcheck = "0.11.0"
+shellcheck = "0.12.0"
 shfmt = "3.13.1"
 "npm:oxfmt-next-line" = { version = "0.75.0", allow_low_downloads = true }
 bats = "1.13.0"
