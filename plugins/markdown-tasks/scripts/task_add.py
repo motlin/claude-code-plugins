@@ -2,45 +2,9 @@
 
 import sys
 import os
-import subprocess
 
 from task_blocks import TaskArgumentParser
-
-
-def find_git_root(start_path):
-    try:
-        result = subprocess.run(
-            ["git", "-C", start_path, "rev-parse", "--show-toplevel"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        return result.stdout.strip()
-    except subprocess.CalledProcessError:
-        return None
-
-
-def is_file_in_git_status(filename):
-    directory = os.path.dirname(filename) or "."
-    git_root = find_git_root(directory)
-
-    if not git_root:
-        return False
-
-    absolute_filename = os.path.realpath(filename)
-    git_root_real = os.path.realpath(git_root)
-    relative_filename = os.path.relpath(absolute_filename, git_root_real)
-
-    try:
-        result = subprocess.run(
-            ["git", "-C", git_root, "status", "--short", relative_filename],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        return bool(result.stdout.strip())
-    except subprocess.CalledProcessError:
-        return False
+from task_git import find_git_root, is_file_in_git_status
 
 
 def add_to_git_exclude(filename):
