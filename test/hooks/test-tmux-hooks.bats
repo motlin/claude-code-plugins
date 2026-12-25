@@ -215,14 +215,8 @@ EOF
   [[ "$output" == *"CLAUDE_CODE_DISABLE_TERMINAL_TITLE"* ]]
 }
 
-@test "SessionStart runs the herdr guard before any title hook" {
+@test "SessionStart fires the herdr guard before any title hook inside herdr" {
   hooks_json="$PROJECT_ROOT/plugins/tmux-titles/hooks/hooks.json"
-  first_command=$(jq --raw-output '.hooks.SessionStart[0].hooks[0].command' "$hooks_json")
-  [[ "$first_command" == *"require-no-herdr.sh"* ]]
-}
-
-@test "Claude SessionStart fires the herdr guard inside herdr" {
-  hooks_json="$PROJECT_ROOT/plugins/tmux-titles/hooks/claude-hooks.json"
   hook_command=$(jq --raw-output '.hooks.SessionStart[0].hooks[0].command' "$hooks_json")
   [ "$hook_command" = "\"\${CLAUDE_PLUGIN_ROOT}/scripts/require-no-herdr.sh\"" ]
 

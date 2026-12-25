@@ -1,64 +1,6 @@
 {
 	"hooks":
 	{
-		"UserPromptSubmit": [
-			{
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/update-tmux-title.sh\" \"✻\"",
-						"timeout": 500
-					}
-				]
-			},
-			{
-				"matcher": "^/rename ",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/rename-tmux-window.sh\"",
-						"timeout": 500
-					}
-				]
-			}
-		],
-		"Stop": [
-			{
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/update-tmux-title.sh\" \"✓\"",
-						"timeout": 500
-					}
-				]
-			}
-		],
-		"SessionStart": [
-			{
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/require-no-herdr.sh\"",
-						"timeout": 500
-					}
-				]
-			},
-			{
-				"matcher": "startup",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/persist-tmux-pane.sh\"",
-						"timeout": 500
-					},
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/update-tmux-title.sh\" \"○\"",
-						"timeout": 500
-					}
-				]
-			}
-		],
 		"Notification": [
 			{
 				"matcher": "permission_prompt|elicitation_dialog",
@@ -66,39 +8,6 @@
 					{
 						"type": "command",
 						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/update-tmux-title.sh\" \"?\"",
-						"timeout": 500
-					}
-				]
-			}
-		],
-		"PreCompact": [
-			{
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/update-tmux-title.sh\" \"⌫\"",
-						"timeout": 500
-					}
-				]
-			}
-		],
-		"PreToolUse": [
-			{
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/update-for-tool-hook.sh\"",
-						"timeout": 500
-					}
-				]
-			}
-		],
-		"PostToolUse": [
-			{
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/update-tmux-title.sh\" \"✻\"",
 						"timeout": 500
 					}
 				]

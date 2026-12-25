@@ -33,16 +33,18 @@ setup() {
   done
 }
 
-@test "Claude manifests load the richer terminal title hook configs" {
+# Claude merges the manifest's hook file into the auto-loaded hooks/hooks.json, so
+# claude-hooks.json holds only the events Codex does not support.
+@test "Claude manifests add only the Claude-specific events to the terminal title hooks" {
   for plugin in tmux-titles ghostty-titles; do
     manifest="$PROJECT_ROOT/plugins/$plugin/.claude-plugin/plugin.json"
     [ "$(jq --raw-output '.hooks' "$manifest")" = "./hooks/claude-hooks.json" ]
-    jq --exit-status '.hooks.Notification' \
-      "$PROJECT_ROOT/plugins/$plugin/hooks/claude-hooks.json" >/dev/null
   done
 
-  jq --exit-status '.hooks.SessionEnd' \
-    "$PROJECT_ROOT/plugins/tmux-titles/hooks/claude-hooks.json" >/dev/null
+  [ "$(jq --compact-output '.hooks | keys' \
+    "$PROJECT_ROOT/plugins/ghostty-titles/hooks/claude-hooks.json")" = '["Notification"]' ]
+  [ "$(jq --compact-output '.hooks | keys' \
+    "$PROJECT_ROOT/plugins/tmux-titles/hooks/claude-hooks.json")" = '["Notification","SessionEnd"]' ]
 }
 
 @test "terminal title hooks use command type consistently" {
