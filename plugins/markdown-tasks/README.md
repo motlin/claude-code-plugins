@@ -2,6 +2,8 @@
 
 A task queue in `.llm/todo.md`, managed through bundled Python scripts, for Claude Code and Codex.
 
+To get started, follow [How to queue work and run it with markdown-tasks](run-a-task-queue.md).
+
 - `markdown-tasks:add-one-task`: add one self-contained task
 - `markdown-tasks:plan-tasks`: turn a planning conversation into tasks
 - `markdown-tasks:import-plan`: turn a plan file into one task per step

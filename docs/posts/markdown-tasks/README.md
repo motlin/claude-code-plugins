@@ -161,3 +161,5 @@ The markdown-tasks plugin integrates with other plugins in the collection:
 - **orchestration plugin** - Coordinates the full workflow
 
 This enables a hands-off development workflow where Claude works through your task list, committing clean changes along the way.
+
+For the steps, see [How to queue work and run it with markdown-tasks](../../../plugins/markdown-tasks/run-a-task-queue.md).
