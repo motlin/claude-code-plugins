@@ -137,7 +137,8 @@ class RendererTests(unittest.TestCase):
         result = self.cli('--review', 'all')
         self.assertEqual((result.returncode, result.stderr), (0, ''))
         page = self.output.read_text()
-        for text in ['Astro v7.4.12', 'Python · Complete file', 'A counter experiment', 'window.exampleCounter = 0;']:
+        astro = json.loads((PLUGIN / 'assets/astro/package.json').read_text())['dependencies']['astro']
+        for text in [f'Astro v{astro}', 'Python · Complete file', 'A counter experiment', 'window.exampleCounter = 0;']:
             with self.subTest(text=text):
                 self.assertIn(text, page)
         preface = '<section class="preface" id="demo"><div class="preface-body"><h2>Run the counter</h2><pre><code>$ counter --help</code></pre></div></section>'
