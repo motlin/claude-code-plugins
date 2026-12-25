@@ -37,8 +37,8 @@ fi
 
 # Copy .claude directory if it exists
 if [ -d ".claude" ]; then
-    echo "cp -r \".claude\" \"$WORKTREE_PATH/\""
-    cp -r ".claude" "$WORKTREE_PATH/"
+    echo "cp -R \".claude\" \"$WORKTREE_PATH/\""
+    cp -R ".claude" "$WORKTREE_PATH/"
 fi
 
 # Copy local Codex configuration without replacing target-branch files
@@ -57,8 +57,8 @@ fi
 
 # Copy .llm directory if it exists
 if [ -d ".llm" ]; then
-    echo "cp -r \".llm\" \"$WORKTREE_PATH/\""
-    cp -r ".llm" "$WORKTREE_PATH/"
+    echo "cp -R \".llm\" \"$WORKTREE_PATH/\""
+    cp -R ".llm" "$WORKTREE_PATH/"
 fi
 
 # Copy CLAUDE.local.md if it exists
@@ -69,8 +69,8 @@ fi
 
 # Copy .serena directory if it exists
 if [ -d ".serena" ]; then
-    echo "cp -r \".serena\" \"$WORKTREE_PATH/\""
-    cp -r ".serena" "$WORKTREE_PATH/"
+    echo "cp -R \".serena\" \"$WORKTREE_PATH/\""
+    cp -R ".serena" "$WORKTREE_PATH/"
 fi
 
 # Trust with mise

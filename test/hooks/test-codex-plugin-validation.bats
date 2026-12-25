@@ -119,7 +119,7 @@ setup() {
     has_hooks=false
 
     if [ "$(jq --raw-output '.skills // empty' "$manifest")" = "./skills/" ] &&
-        find "$plugin_root/skills" -name SKILL.md -type f -print -quit | grep --quiet .; then
+        [ -n "$(find "$plugin_root/skills" -name SKILL.md -type f -print -quit)" ]; then
       has_skills=true
     fi
 
