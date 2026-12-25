@@ -4,7 +4,7 @@
 minimum_release_age = "1d"
 
 [tools]
-just = "1.59.0"
+just = "1.60.0"
 node = "26.13.1"
 pre-commit = "4.7.0"
 # pre-commit and its pre-commit-hooks and yamllint hooks run on Python. Pin it
