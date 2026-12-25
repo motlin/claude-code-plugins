@@ -14,7 +14,7 @@ python = "3.12.16"
 shellcheck = "0.12.0"
 shfmt = "3.15.0"
 "npm:oxfmt-next-line" = { version = "0.75.0", allow_low_downloads = true }
-bats = "1.13.0"
+bats = "1.14.0"
 rush = "0.11.1"
 ripgrep = "15.2.0"
 "npm:markdownlint-cli2" = "0.25.0"
