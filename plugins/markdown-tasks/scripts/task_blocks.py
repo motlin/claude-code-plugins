@@ -6,8 +6,6 @@ import re
 import sys
 from datetime import date
 
-CHECKBOX_PATTERN = re.compile(r"^- \[.\]")
-HEADING_PATTERN = re.compile(r"^#")
 INDENT_PATTERN = re.compile(r"^[\s\t]+")
 BLOCKED_PATTERN = re.compile(r"^- \[!\]")
 INCOMPLETE_PATTERN = re.compile(r"^- \[ \]")
@@ -57,8 +55,7 @@ def stamp(label, detail=None):
 def collect_context(lines, start):
     """Return the context lines belonging to the task opened at lines[start].
 
-    Indented non-blank lines and blank lines continue the task. Another
-    checkbox or a heading ends it.
+    Blank and indented lines continue the task. Any other line ends it.
     """
     context = []
     index = start + 1
@@ -66,15 +63,10 @@ def collect_context(lines, start):
     while index < len(lines):
         line = lines[index]
 
-        if INDENT_PATTERN.match(line) and line.strip():
-            context.append(line)
-        elif CHECKBOX_PATTERN.match(line) or HEADING_PATTERN.match(line):
-            break
-        elif line.strip() == "":
-            context.append(line)
-        else:
+        if line.strip() and not INDENT_PATTERN.match(line):
             break
 
+        context.append(line)
         index += 1
 
     return context
