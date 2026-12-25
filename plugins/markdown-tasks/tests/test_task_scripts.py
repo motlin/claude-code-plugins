@@ -9,6 +9,7 @@ from datetime import date
 import io
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -117,6 +118,22 @@ class MarkTest(TaskFileTest):
             'todo.md': f'- [!] Only task\n      Context line one\n  Blocked {TODAY}: no session here\n',
         })
 
+    def test_reason_on_a_task_without_context_names_the_session_only_when_one_is_set(self):
+        cases = [
+            ('', ''),
+            ('   ', ''),
+            ('test-session-id', ' session test-session-id'),
+        ]
+        for session, field in cases:
+            with self.subTest(session=session):
+                todo = self.write('todo.md', '- [ ] First task\n\n- [ ] Second task\n')
+                block = f'- [!] First task\n  Blocked {TODAY}{field}: worker left the tree dirty\n'
+
+                self.assertEqual(
+                    run(task_mark, todo, '--marker=!', '--reason=worker left the tree dirty', session=session),
+                    (0, block, ''))
+                self.assertEqual(self.files(), {'todo.md': f'{block}\n- [ ] Second task\n'})
+
     def test_index_counts_only_incomplete_tasks(self):
         todo = self.write('todo.md', '- [!] Blocked task\n- [ ] First task\n- [>] Claimed task\n'
                                      '- [ ] Second task\n      Second context\n- [ ] Third task\n')
@@ -164,6 +181,8 @@ class MarkTest(TaskFileTest):
             (content, ['--index', 1, '--title', 'First task'],
              f'{MARK_USAGE}task_mark.py: error: argument --title: not allowed with argument --index\n'),
             ('- [x] Done task\n- [>] Claimed task\n', [], 'No incomplete tasks found\n'),
+            ('- [x] Done task\n- [>] Claimed task\n', ['--index', 1],
+             'Error: --index 1 is out of range; 0 incomplete tasks\n'),
         ]
         for text, args, stderr in cases:
             with self.subTest(args=args):
@@ -174,6 +193,24 @@ class MarkTest(TaskFileTest):
 
     def test_missing_file_exits_1(self):
         self.assertEqual(run(task_mark, self.dir / 'todo.md'), (1, '', "No tasks found (file doesn't exist)\n"))
+
+    def test_warns_while_git_would_commit_the_list(self):
+        no_user_config = {'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1'}
+        self.enterContext(mock.patch.dict(os.environ, no_user_config))
+        subprocess.run(['git', 'init', '--quiet', self.dir], check=True)
+        (self.dir / '.llm').mkdir()
+        todo = self.write('.llm/todo.md', '- [ ] First task\n- [ ] Second task\n- [ ] Third task\n')
+
+        self.assertEqual(run(task_mark, todo), (
+            0, '- [x] First task\n', f'Warning: {todo} is not gitignored. Add /.llm to .git/info/exclude\n'))
+
+        self.write('.git/info/exclude', '/.llm\n')
+        self.assertEqual(run(task_mark, todo), (0, '- [x] Second task\n', ''))
+
+        subprocess.run(['git', '-C', self.dir, 'add', '--force', todo], check=True)
+        self.assertEqual(run(task_mark, todo), (
+            0, '- [x] Third task\n',
+            f'Warning: {todo} is tracked by git and cannot be excluded. Run: git rm --cached {todo}\n'))
 
 
 class GetTest(TaskFileTest):
@@ -189,6 +226,8 @@ class GetTest(TaskFileTest):
             ([], self.FIRST),
             (['--index', 1], self.FIRST),
             (['--index', 2], self.SECOND),
+            (['--index', 3], self.THIRD),
+            (['--range', '3-3'], self.THIRD),
             (['--range', '2-3'], f'{self.SECOND}\n{self.THIRD}'),
             (['--range', '1-10'], f'{self.FIRST}\n{self.SECOND}\n{self.THIRD}'),
             (['--limit', 2], f'{self.FIRST}\n{self.SECOND}'),
@@ -215,6 +254,8 @@ class GetTest(TaskFileTest):
             (['--index', 0], f"{GET_USAGE}task_get.py: error: argument --index: '0' must be 1 or greater\n"),
             (['--limit', 'x'], f"{GET_USAGE}task_get.py: error: argument --limit: 'x' is not a whole number\n"),
             (['--range', '3-2'], f"{GET_USAGE}task_get.py: error: argument --range: '3-2' needs 1 <= START <= END\n"),
+            (['--range', '0-2'], f"{GET_USAGE}task_get.py: error: argument --range: '0-2' needs 1 <= START <= END\n"),
+            (['--range', '1-2,3'], f"{GET_USAGE}task_get.py: error: argument --range: '1-2,3' is not START-END\n"),
             (['--range', '2'], f"{GET_USAGE}task_get.py: error: argument --range: '2' is not START-END\n"),
             (['--index', 1, '--limit', 2],
              f'{GET_USAGE}task_get.py: error: argument --limit: not allowed with argument --index\n'),
@@ -305,6 +346,22 @@ class UnblockTest(TaskFileTest):
         self.assertEqual(run(task_unblock, self.dir), (0, 'No blocked tasks found\n', ''))
         self.assertEqual(self.files(), expected)
 
+    def test_trims_whitespace_only_lines_and_never_rewrites_an_archive_without_blocked_tasks(self):
+        finished = self.write('2025-11-19-todo.md', '- [x] Finished task\n')
+        os.utime(finished, (0, 0))
+        self.write('2025-12-04-todo.md', '- [!] Blocked task\n      Context line\n      \n- [x] Finished task\n')
+
+        self.assertEqual(run(task_unblock, self.dir), (0, (
+            f'{self.dir}/2025-12-04-todo.md: 1 blocked task\n'
+            f'  - [!] Blocked task\n'
+            f'Total: 1 blocked task recovered into {self.dir}/todo.md\n'), ''))
+        self.assertEqual(self.files(), {
+            '2025-11-19-todo.md': '- [x] Finished task\n',
+            '2025-12-04-todo.md': '- [x] Finished task\n',
+            'todo.md': f'- [ ] Blocked task\n      Context line\n  Recovered {TODAY}\n',
+        })
+        self.assertEqual(finished.stat().st_mtime, 0)
+
     def test_nothing_to_recover_creates_no_todo(self):
         self.write('2025-11-19-todo.md', '- [x] Finished task\n')
 
@@ -346,6 +403,25 @@ class ArchiveTest(TaskFileTest):
             f'{TODAY}-todo-1.md': '- [x] Finished task\n      Finished context\n',
             f'{TODAY}-todo.md': '- [x] Older archive\n',
         })
+
+    def test_never_overwrites_an_archive_whose_numbered_name_is_taken_too(self):
+        archives = {f'{TODAY}-todo.md': '- [x] First archive\n', f'{TODAY}-todo-1.md': '- [x] Second archive\n'}
+        for name, text in archives.items():
+            self.write(name, text)
+        todo = self.write('todo.md', '- [x] Finished task\n')
+
+        self.assertEqual(run(task_archive, todo), (0, (
+            f'Archived to: {self.dir}/{TODAY}-todo-2.md\n'
+            f'Carried forward: 0 blocked tasks\n'), ''))
+        self.assertEqual(self.files(), {**archives, f'{TODAY}-todo-2.md': '- [x] Finished task\n'})
+
+    def test_refuses_any_argument_count_but_one(self):
+        todo = self.write('todo.md', '- [x] Finished task\n')
+
+        for args in [], [todo, todo]:
+            with self.subTest(args=args):
+                self.assertEqual(run(task_archive, *args), (1, '', 'Usage: task_archive.py <filename>\n'))
+                self.assertEqual(self.files(), {'todo.md': '- [x] Finished task\n'})
 
     def test_missing_file_exits_1(self):
         missing = self.dir / 'missing.md'
