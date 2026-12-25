@@ -1,6 +1,6 @@
 {
 	"name": "git",
-	"version": "1.44.2",
+	"version": "1.45.0",
 	"description": "Git workflow automation with smart commits, conflict resolution, rebase management, worktree creation, and worktree cleanup",
 	"author":
 	{

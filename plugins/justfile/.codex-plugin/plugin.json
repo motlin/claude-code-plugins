@@ -1,6 +1,6 @@
 {
 	"name": "justfile",
-	"version": "1.44.2",
+	"version": "1.45.0",
 	"description": "Utilities for working with justfiles, including doc comment optimization",
 	"author":
 	{

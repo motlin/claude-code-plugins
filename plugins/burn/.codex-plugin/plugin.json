@@ -1,6 +1,6 @@
 {
 	"name": "burn",
-	"version": "1.44.2",
+	"version": "1.45.0",
 	"description": "Spend spare weekly quota on improvement skills in worktrees, leaving tested local branches and a built, recommended branch for each design question",
 	"author":
 	{
