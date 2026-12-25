@@ -74,13 +74,13 @@ def unblock_tasks(llm_dir, dry_run):
         (remaining for path, _, remaining in scanned if path == todo_path), []
     )
 
+    append_tasks(todo_path, todo_remaining, recovered, stamp("Recovered"))
+
     for path, blocks, remaining in scanned:
         if path == todo_path or not blocks:
             continue
         with open(path, "w") as file:
             file.writelines(remaining)
-
-    append_tasks(todo_path, todo_remaining, recovered, stamp("Recovered"))
 
     report(scanned)
     print(f"Total: {describe_blocked(total)} recovered into {todo_path}")

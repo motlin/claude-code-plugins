@@ -33,11 +33,11 @@ def archive_task_file(filename):
         os.rename(filename, archived_filename)
 
         if blocked:
-            with open(archived_filename, "w") as file:
-                file.writelines(remaining)
-
             with open(filename, "w") as file:
                 file.write(join_sections(block_text(block) for block in blocked))
+
+            with open(archived_filename, "w") as file:
+                file.writelines(remaining)
 
         print(f"Archived to: {archived_filename}")
         print(f"Carried forward: {describe_blocked(len(blocked))}")

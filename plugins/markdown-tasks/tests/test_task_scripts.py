@@ -368,6 +368,14 @@ class UnblockTest(TaskFileTest):
         self.assertEqual(run(task_unblock, self.dir), (0, 'No blocked tasks found\n', ''))
         self.assertEqual(self.files(), {'2025-11-19-todo.md': '- [x] Finished task\n'})
 
+    def test_a_failed_write_of_todo_leaves_the_blocked_task_in_its_archive(self):
+        archive = '- [!] Blocked task\n      Context line\n'
+        self.write('2025-11-19-todo.md', archive)
+
+        with mock.patch.object(task_unblock, 'append_tasks', side_effect=OSError('disk full')):
+            self.assertEqual(run(task_unblock, self.dir), (1, '', 'Error: disk full\n'))
+        self.assertEqual(self.files(), {'2025-11-19-todo.md': archive})
+
     def test_missing_directory_exits_1(self):
         missing = self.dir / 'missing'
 
@@ -414,6 +422,14 @@ class ArchiveTest(TaskFileTest):
             f'Archived to: {self.dir}/{TODAY}-todo-2.md\n'
             f'Carried forward: 0 blocked tasks\n'), ''))
         self.assertEqual(self.files(), {**archives, f'{TODAY}-todo-2.md': '- [x] Finished task\n'})
+
+    def test_a_failed_carry_forward_leaves_the_blocked_task_in_the_archive(self):
+        text = '- [x] Finished task\n- [!] Blocked task\n      Context line\n'
+        todo = self.write('todo.md', text)
+
+        with mock.patch.object(task_archive, 'join_sections', side_effect=OSError('disk full')):
+            self.assertEqual(run(task_archive, todo), (1, '', 'Error: disk full\n'))
+        self.assertEqual(self.files(), {f'{TODAY}-todo.md': text, 'todo.md': ''})
 
     def test_refuses_any_argument_count_but_one(self):
         todo = self.write('todo.md', '- [x] Finished task\n')
