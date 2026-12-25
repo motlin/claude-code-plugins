@@ -1,1 +1,1 @@
-Pygments==2.21.0
+Pygments==2.21.1
