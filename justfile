@@ -30,7 +30,7 @@ lint: install
     markdownlint-cli2
     yamllint --strict .
 
-# Check shell script formatting with shfmt
+# Format the justfile, then check shell script and oxfmt formatting
 format: install
     pre-commit run just-fmt --all-files
     shfmt -d -i 4 -ci {{ formatted_shell_scripts }}
