@@ -7,7 +7,6 @@ yaml-files:
   - ".yamllint"
 
 ignore: |
-  .serena/
   .llm/
   .remember/
   node_modules/

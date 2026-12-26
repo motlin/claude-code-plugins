@@ -27,7 +27,7 @@ repos:
       - id: yamllint
         args: ["--strict"]
         types: [yaml]
-        exclude: "^(\\.serena/|\\.llm/|\\.remember/)"
+        exclude: "^(\\.llm/|\\.remember/)"
 
   - repo: local
     hooks:

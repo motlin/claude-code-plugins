@@ -67,12 +67,6 @@ if [ -f "CLAUDE.local.md" ]; then
     cp "CLAUDE.local.md" "$WORKTREE_PATH/"
 fi
 
-# Copy .serena directory if it exists
-if [ -d ".serena" ]; then
-    echo "cp -R \".serena\" \"$WORKTREE_PATH/\""
-    cp -R ".serena" "$WORKTREE_PATH/"
-fi
-
 # Trust with mise
 echo "mise trust \"$WORKTREE_PATH\""
 mise trust "$WORKTREE_PATH"
